@@ -27,6 +27,7 @@ object Launcher {
         "files" to listOf("filemanager", "explorer", "file"),
         "radio" to listOf("radio", "fm"),
         "btmusic" to listOf("btmusic", "bluetooth music", "a2dp"),
+        "btphone" to listOf("btphone", "bluetooth", "dialer", "phone", ".bt"),
         "music" to listOf("music"),
         "swc" to listOf("steer", "swc", "wheel", "carsetting", "canbus"),
         "weather" to listOf("weather"),
@@ -81,6 +82,9 @@ object Launcher {
             "hotspot" -> if (!start(ctx, Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings")))
                 start(ctx, Intent(Settings.ACTION_WIRELESS_SETTINGS))
             "swc" -> if (!launchPkg(ctx, findPkg(ctx, FIND.getValue("swc")), false)) start(ctx, Intent(Settings.ACTION_SETTINGS))
+            "notif" -> start(ctx, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            "app-settings" -> start(ctx, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)))
+            "btphone" -> if (!launchPkg(ctx, findPkg(ctx, FIND.getValue("btphone")))) Hub.toast("לא נמצאה אפליקציית הטלפון של המכשיר")
             else -> launch(ctx, k)
         }
     }

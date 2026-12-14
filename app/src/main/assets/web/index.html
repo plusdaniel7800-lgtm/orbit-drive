@@ -299,6 +299,12 @@ canvas{display:block}
 #vosd .vs i{flex:1;border-radius:4px;background:rgba(255,255,255,.1);transition:background .15s,box-shadow .15s}
 #vosd .vs i.on{background:rgb(var(--c));box-shadow:0 0 10px rgba(var(--c),.8)}
 #vosd.mute .vn b{color:#ff6b6b}
+.lite *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.lite #dock,.lite #cc,.lite #vosd,.lite .g{background-color:rgba(12,14,19,.97)!important}
+.lite #app.in.fresh #setp>*,.lite #app.in.fresh #musp>*,.lite #app.in.fresh #scrp>*{animation-name:riseL!important}
+@keyframes riseL{0%{opacity:0;transform:translateY(22px) scale(.97)}100%{opacity:1;transform:none}}
+.lite .mbg{display:none}
+.empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px}.empty svg{width:54px;height:54px;stroke:rgb(var(--l));fill:none;stroke-width:1.5;opacity:.8}.empty b{font-size:22px}.empty span{font-size:16px;color:#8d939d;max-width:380px}.empty .eb{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px}.empty .bt{align-self:auto}
 /* entering an app */
 #app{inset:0;z-index:80;visibility:hidden;background:radial-gradient(760px 560px at 50% 46%,rgba(var(--c),.42),transparent 75%),#07080b;transition:clip-path .62s cubic-bezier(.6,0,.2,1),visibility 0s .62s}
 #app.in{visibility:visible;transition:clip-path .62s cubic-bezier(.6,0,.2,1)}
@@ -636,7 +642,8 @@ paint();
 /* ---------- demo data: speed and music (the Android app replaces these) ---------- */
 let drive=false,speed=0,sweep=0,play=true,pos=.3,song=0;
 let NOW=null;window.setNowPlaying=n=>{const same=NOW&&n&&NOW.title===n.title&&NOW.artist===n.artist;if(same&&!n.art&&NOW.art)n.art=NOW.art;NOW=n;if(seeking)return;if(typeof n.playing==='boolean')play=n.playing;if(n.pos!=null&&n.dur)pos=n.pos/n.dur;music();if(cur&&cur.k==='mus'&&!same)buildMusic();if($('ext').classList.contains('on')&&!same)buildDock()};
-function music(){const S2=T().songs;$('sn').textContent=NOW?NOW.title:S2[song][0];$('sr').textContent=NOW?NOW.artist:S2[song][1];$('pi').setAttribute('d',play?'M7 5h3.500v14H7zM13.500 5H17v14h-3.500z':'M8 5v14l11-7z')}music();
+function tx(a){return a[lang==='he'?0:1]}
+function music(){const S2=T().songs,idle=host&&!NOW;$('sn').textContent=NOW?NOW.title:idle?tx(['לא מתנגן כרגע','Nothing playing']):S2[song][0];$('sr').textContent=NOW?NOW.artist:idle?tx(['לחץ כדי לבחור מוזיקה','Tap to choose music']):S2[song][1];$('pi').setAttribute('d',play?'M7 5h3.500v14H7zM13.500 5H17v14h-3.500z':'M8 5v14l11-7z')}music();
 $('pl').onclick=()=>{play=!play;if(host&&host.media)host.media(play?'play':'pause');music()};$('nx').onclick=()=>{if(host&&host.media)return host.media('next');song=(song+1)%3;pos=0;music()};$('pv').onclick=()=>{if(host&&host.media)return host.media('prev');song=(song+2)%3;pos=0;music()};
 /* ---------- speed: detected automatically. Priority: the car app (window.setSpeed, from GPS or the car's own data) -> phone/tablet GPS -> ?demo ---------- */
 const live={kmh:0,at:0,src:''},demo=Q.has('demo');
@@ -670,16 +677,24 @@ function car(t,dt){if(!V)return;const b=t-bootAt,w=t-winkAt;
   V.head=V.tail=b<1?flick(b):w<.9?(Math.floor(w/.18)%2?.05:1.25):1;if(drive)V.tail*=.55;V.spin=mod(V.spin+dt*Math.min(15,speed*.5+(b<1.7&&(S===3||R)?15*(1-b/1.7):0)),TAU);if(R)V.aim=66+Math.min(1,speed/60)*.5*Math.sin(t*8.3)*Math.sin(t*3.1);V.acc=A.map(v=>v/255);
   if(egg&&(speed>3||V.t>22))closeEgg();
   if(egg||eo>0){eo=Math.max(0,Math.min(1,eo+dt/(egg?2.9:-2.2)));const s=(a,b)=>{const k=Math.max(0,Math.min(1,(eo-a)/(b-a)));return k*k*(3-2*k)},k=s(0,.5);V.yaw=lerp(eggYaw,.3,k);V.span=lerp(515,168,k);V.aim=lerp(66,107,k);V.pitch=lerp(.16,.10,k);V.sx=-12*k;V.open=s(.36,.76);V.out=s(.76,1);if(eo>.9)V.t+=dt}
-  if(cur&&P.classList.contains('in')&&t-enterAt>.8)return;const z=Math.min(2,(still?1:Math.max(1,K*(devicePixelRatio||1)))*(eo>0?1.5:1)),g=[V.yaw.toFixed(4),V.spin.toFixed(2),V.head,V.tail,ring,z,eo,eo&&V.t].join();if(g===sig)return;sig=g;
+  if(cur&&P.classList.contains('in')&&t-enterAt>.8)return;const z=LITE?(eo>0?1.25:1):Math.min(2,(still?1:Math.max(1,K*(devicePixelRatio||1)))*(eo>0?1.5:1)),g=[V.yaw.toFixed(4),LITE?(b<1.7?Math.floor(t*15):'p'):V.spin.toFixed(2),V.head,V.tail,ring,z,eo,eo&&V.t].join();if(g===sig)return;sig=g;
   V.size($('car').offsetWidth*1.18*z,$('car').offsetHeight*1.6*z);V.draw()}
 let enterAt=0;
 /* ---------- motion ---------- */
 const G0=$('g0').getContext('2d'),G1=$('g1').getContext('2d');let last=0,boost=0,roll=0,beat=0;
+/* performance: on the car unit everything heavy is drawn less often; if frames still drop, it backs off further */
+let LITE=!!host||Q.has('lite'),LV=LITE?1:0,fc=0,ftAvg=33,lastTouch=performance.now();
+if(LITE)ui.classList.add('lite');addEventListener('pointerdown',()=>lastTouch=performance.now(),true);
 function eq(e,t){const d=e.querySelector('.dial');if(!d)return;x=d.getContext('2d');x.clearRect(-124,-124,248,248);bars(t)}
 const level=(i,t)=>Math.abs(Math.sin(i*.52+t*1.7)*Math.cos(i*.21+.6-t*1.1));
-function drawOrbit(t){for(const[p,f]of[[G0,0],[G1,1]]){const s0=f?0:Math.PI,s1=f?Math.PI:TAU,dim=f?1:.42,el=(k,w,col)=>{p.lineWidth=w;p.strokeStyle=col;p.beginPath();p.ellipse(CX,CY,RX*k,RY*k,0,s0,s1);p.stroke()};
-    for(const[w,a]of[[64,.035],[32,.055],[14,.13]])el(1,w,c(A,a*(f?1.2:.6)*(1+boost*.5)));
-    el(1,5,c(A,.75*dim));el(1,1.8,c(B,.95*dim));el(.895,1.2,c(A,.45*dim));el(1.09,1,c(A,.28*dim));
+const RC=[0,1].map(()=>{const c2=document.createElement('canvas');c2.width=1280;c2.height=720;return c2});let rcKey='';
+function ringCache(){const key=A.join()+B.join()+CX+CY+RX+RY;if(key===rcKey)return;rcKey=key;
+  for(const f of[0,1]){const p=RC[f].getContext('2d'),s0=f?0:Math.PI,s1=f?Math.PI:TAU,dim=f?1:.42,el=(k,w,col)=>{p.lineWidth=w;p.strokeStyle=col;p.beginPath();p.ellipse(CX,CY,RX*k,RY*k,0,s0,s1);p.stroke()};
+    p.clearRect(0,0,1280,720);p.globalCompositeOperation='lighter';
+    for(const[w,a]of[[64,.035],[32,.055],[14,.13]])el(1,w,c(A,a*(f?1.2:.6)));
+    el(1,5,c(A,.75*dim));el(1,1.8,c(B,.95*dim));el(.895,1.2,c(A,.45*dim));el(1.09,1,c(A,.28*dim))}}
+function drawOrbit(t){ringCache();for(const[p,f]of[[G0,0],[G1,1]]){const dim=f?1:.42;
+    p.drawImage(RC[f],0,0);
     for(const big of[0,1]){p.lineWidth=big?2.4:1;p.strokeStyle=big?c(B,.85*dim):c(A,.55*dim);p.beginPath();for(let i=0;i<168;i++){if((i%12===0)!==!!big)continue;const a=i/168*TAU+roll,y=Math.sin(a);if((y>=0)!==!!f)continue;const k=.9+(big?.045:.018),q=Math.cos(a);p.moveTo(CX+q*RX*.9,CY+y*RY*.9);p.lineTo(CX+q*RX*k,CY+y*RY*k)}p.stroke()}
     p.lineWidth=2;p.strokeStyle=c(A,.5*dim);p.beginPath();for(let i=0;i<120;i++){const a=i/120*TAU,y=Math.sin(a);if((y>=0)!==!!f)continue;const k=1.105+(play?.07:.012)*level(i,t)*(1+boost),q=Math.cos(a);p.moveTo(CX+q*RX*1.1,CY+y*RY*1.1);p.lineTo(CX+q*RX*k,CY+y*RY*k)}p.stroke()}
   for(const o of[0,2.09,4.19]){const h=mod(beat+o,TAU);for(let i=0;i<26;i++){const a=h-i*.022,f=1-i/26,s=Math.sin(a),p=s>=0?G1:G0;p.lineWidth=(2+6*f)*(s>=0?1:.6)*(1+boost*.6);p.strokeStyle=c(B,.5*f*f*(s>=0?1:.45));p.beginPath();p.ellipse(CX,CY,RX,RY,0,a-.024,a);p.stroke()}}}
@@ -715,14 +730,17 @@ function gauge(v){const k=Math.max(0,Math.min(200,v))/200,key=k.toFixed(4)+A.joi
   for(let i=0;i<=40;i++){const t=G_A0+G_SW*i/40,maj=i%4===0,on=i/40<=k+1e-6,r0=maj?84:88;g.lineWidth=maj?2.2:1.2;g.strokeStyle=on?(maj?'#fff':c(B,.9)):maj?'rgba(255,255,255,.55)':'rgba(255,255,255,.22)';g.beginPath();g.moveTo(Math.cos(t)*r0,Math.sin(t)*r0);g.lineTo(Math.cos(t)*93,Math.sin(t)*93);g.stroke()}
   g.font='600 11px "Segoe UI",Roboto,Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';
   for(let i=0;i<=10;i++){const t=G_A0+G_SW*i/10;g.fillStyle=i/10<=k+1e-6?'#fff':'rgba(220,224,230,.55)';g.fillText(String(i*20),Math.cos(t)*71,Math.sin(t)*71)}}
-function frame(ms){if(still&&ms!==1000)return;if(!still)requestAnimationFrame(frame);if(typeof DOCK!=='undefined'&&DOCK){const dt=Math.min(.1,(ms-last)/1000)||.033;last=ms;speed+=(live.kmh-speed)*Math.min(1,dt*4);return}if(document.hidden||(!still&&ms-last<32)||ui.classList.contains('off'))return;const dt=Math.min(.1,(ms-last)/1000)||.033,t=ms/1000;last=ms;
+function frame(ms){if(still&&ms!==1000)return;if(!still)requestAnimationFrame(frame);if(typeof DOCK!=='undefined'&&DOCK){const dt=Math.min(.1,(ms-last)/1000)||.033;last=ms;speed+=(live.kmh-speed)*Math.min(1,dt*4);return}const calm=LITE&&!still&&speed<1&&!cur&&!play&&!egg&&eo===0&&!ui.classList.contains('talk')&&!$('cc').classList.contains('on')&&performance.now()-lastTouch>12000&&Math.abs(goal-off)<.001;
+  if(document.hidden||(!still&&ms-last<(calm?95:32))||ui.classList.contains('off'))return;const dt=Math.min(.1,(ms-last)/1000)||.033,t=ms/1000;
+  if(!calm&&!still){ftAvg+=((ms-last)-ftAvg)*.05;if(ftAvg>48&&LV<2){LV=2;LITE=true;ui.classList.add('lite')}}last=ms;fc++;
   if(!still)autoDrive(t);const tgt=still?speed:live.kmh;speed+=(tgt-speed)*Math.min(1,dt*4);if(tgt<.5&&speed<.5)speed=0;sweep*=Math.pow(.2,dt);if(sweep<.01)sweep=0;
   boost=Math.max(boost*Math.pow(.15,dt),ui.classList.contains('talk')?.5+.8*Math.abs(Math.sin(t*7)*Math.sin(t*2.3)):0);
   beat+=dt*(.55+speed/60);dist+=dt*(60+speed*13+boost*700);
   if(S===1&&Math.abs(goal-off)>.0005){const d=(goal-off)*Math.min(1,dt*10);off+=d;roll+=d*.8;place()}roll+=dt*speed*.002;
-  const sp=Math.round(speed);if(sp!==spShown)$('sp').textContent=spShown=sp;gauge(speed);$('gps').className=live.src==='host'?'on car':live.src==='gps'&&performance.now()-live.at<5000?'on':'';if(play&&!seeking){pos=Math.min(1,pos+dt/curDur())}musFrame(t,dt);tripTick(dt);if(cur&&cur.k==='rad')radFrame(t);if(Math.floor(t)!==Math.floor(t-dt))dockTick();$('pb').style.width=pos*100+'%';
-  for(const p of[G0,G1]){p.globalCompositeOperation='source-over';p.clearRect(0,0,1280,720);if(S!==2)p.globalCompositeOperation='lighter'}
-  if(R)drawRoad();[0,drawOrbit,drawPortal,drawRoad][S](t);car(t,dt);if(play)eq(APPS[5].e,t);const h=$('hero').querySelector('.k-mus');if(h&&play)eq(h,t)}
+  const sp=Math.round(speed);if(sp!==spShown)$('sp').textContent=spShown=sp;gauge(speed);$('gps').className=live.src==='host'?'on car':live.src==='gps'&&performance.now()-live.at<5000?'on':'';if(play&&!seeking&&(NOW||!host)){pos=Math.min(1,pos+dt/curDur())}musFrame(t,dt);tripTick(dt);if(cur&&cur.k==='rad')radFrame(t);if(Math.floor(t)!==Math.floor(t-dt))dockTick();$('pb').style.width=pos*100+'%';
+  const ringNow=!LITE||cur==null&&fc%(LV>1?3:2)===0;
+  if(ringNow&&!(cur&&P.classList.contains('in')&&t-enterAt>.8)){for(const p of[G0,G1]){p.globalCompositeOperation='source-over';p.clearRect(0,0,1280,720);if(S!==2)p.globalCompositeOperation='lighter'}
+  if(R)drawRoad();[0,drawOrbit,drawPortal,drawRoad][S](t)}car(t,dt);if(play)eq(APPS[5].e,t);const h=$('hero').querySelector('.k-mus');if(h&&play)eq(h,t)}
 requestAnimationFrame(frame);
 
 /* ---------- clock + English greeting ---------- */
@@ -928,7 +946,7 @@ const TRK=[{h:350,d:214},{h:20,d:187},{h:200,d:241},{h:280,d:198},{h:120,d:226}]
 let shuf=false,rep=false,msrc='spotify',mrot=0,mlv=new Float32Array(96),seeking=false;
 const curDur=()=>NOW&&NOW.dur?NOW.dur:TRK[song%5].d,artOf=i=>NOW&&NOW.art&&i===song?`url(${NOW.art})`:art(TRK[i%5].h);
 const art=h=>`radial-gradient(circle at 30% 25%,hsl(${h},90%,70%),transparent 45%),conic-gradient(from ${h}deg,hsl(${h},80%,45%),hsl(${(h+60)%360},80%,25%),hsl(${(h+200)%360},70%,20%),hsl(${h},80%,45%))`;
-const tname=i=>NOW&&i===song?[NOW.title,NOW.artist]:(lang==='he'?TRKN:TRKE)[i%5];
+const tname=i=>NOW&&i===song?[NOW.title,NOW.artist]:host&&!NOW?[tr(['לא מתנגן כרגע','Nothing playing']),HS.notif===false?tr(['כדי לראות כאן את השיר, אשר גישה להתראות','Allow notification access to see the song here']):tr(['בחר מקור מוזיקה למטה','Pick a music source below'])]:(lang==='he'?TRKN:TRKE)[i%5];
 const fmt=x=>{x=Math.max(0,Math.round(x));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')};
 const MI={prev:'<path d="M18 6l-9 6 9 6zM6 6v12"/>',next:'<path d="M6 6l9 6-9 6zM18 6v12"/>',shuf:'<path d="M3 7h3c5 0 7 10 12 10h3M18 14l3 3-3 3M3 17h3c1.6 0 2.8-1 3.8-2.4M13.2 9.4C14.2 8 15.4 7 18 7h3M18 4l3 3-3 3"/>',rep:'<path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/>'};
 function buildMusic(){const p=$('musp'),L=lang==='he';const n=tname(song);const act=NOW&&NOW.app?({'com.spotify.music':'spotify','com.apple.android.music':'apple','com.google.android.apps.youtube.music':'ytm'}[NOW.app]||(/blue|bt|a2dp|avrcp/i.test(NOW.app)?'bt':msrc)):msrc;
@@ -938,12 +956,12 @@ function buildMusic(){const p=$('musp'),L=lang==='he';const n=tname(song);const 
   <div class="mi" style="direction:${L?'rtl':'ltr'};${L?'right':'left'}:60px;${L?'':'right:auto'}"><span class="chip">${{spotify:'Spotify',apple:'Apple Music',ytm:'YouTube Music',bt:tr(['בלוטות׳','Bluetooth']),usb:tr(['קבצים','Files']),radio:tr(['רדיו','Radio'])}[act]}</span>
    <h2>${n[0]}</h2><div class="ar">${n[1]}</div>
    <div class="mc"><button class="sm${shuf?' on':''}" id="mshuf"><svg viewBox="0 0 24 24">${MI.shuf}</svg></button><button id="mprev"><svg viewBox="0 0 24 24">${MI.prev}</svg></button><button class="big" id="mplay"><svg viewBox="0 0 24 24"><path d="${play?'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z':'M8 5v14l11-7z'}"/></svg></button><button id="mnext"><svg viewBox="0 0 24 24">${MI.next}</svg></button><button class="sm${rep?' on':''}" id="mrep"><svg viewBox="0 0 24 24">${MI.rep}</svg></button></div>
-   <div class="sk"><div class="skb" id="skb"><s></s><b></b><em></em></div></div>
+   ${host&&!NOW&&HS.notif===false?`<button class="bt" id="mnotif" style="margin:-6px 0 16px">${tr(['אשר גישה לשיר שמתנגן','Allow access to what\'s playing'])}</button>`:''}<div class="sk"><div class="skb" id="skb"><s></s><b></b><em></em></div></div>
    <div class="src">${[['spotify','Spotify'],['apple','Apple Music'],['ytm','YouTube Music'],['bt',['בלוטות׳','Bluetooth']],['usb',['קבצים','Files']]].map(([k,l])=>`<button data-s="${k}" aria-pressed="${k===act}">${tr(l)}</button>`).join('')}</div>
-   ${NOW&&NOW.queue&&NOW.queue.length?`<div class="q"><h4>${tr(['הבא בתור','UP NEXT'])}</h4>${NOW.queue.slice(0,3).map(q=>`<button data-q="${q.id}"><i style="background:${q.art?`url(${q.art}) center/cover`:art(q.title.length*37%360)}"></i><div><b>${q.title}</b><span>${q.artist||''}</span></div></button>`).join('')}</div>`:''}${NOW?'':`<div class="q"><h4>${tr(['הבא בתור','UP NEXT'])}</h4>${[1,2,3].map(k=>{const i=(song+k)%5,m=tname(i);return`<button data-i="${i}"><i style="background:${artOf(i)}"></i><div><b>${m[0]}</b><span>${m[1]}</span></div><em>${fmt(TRK[i].d)}</em></button>`}).join('')}</div>`}</div>`;
+   ${NOW&&NOW.queue&&NOW.queue.length?`<div class="q"><h4>${tr(['הבא בתור','UP NEXT'])}</h4>${NOW.queue.slice(0,3).map(q=>`<button data-q="${q.id}"><i style="background:${q.art?`url(${q.art}) center/cover`:art(q.title.length*37%360)}"></i><div><b>${q.title}</b><span>${q.artist||''}</span></div></button>`).join('')}</div>`:''}${NOW||host?'':`<div class="q"><h4>${tr(['הבא בתור','UP NEXT'])}</h4>${[1,2,3].map(k=>{const i=(song+k)%5,m=tname(i);return`<button data-i="${i}"><i style="background:${artOf(i)}"></i><div><b>${m[0]}</b><span>${m[1]}</span></div><em>${fmt(TRK[i].d)}</em></button>`}).join('')}</div>`}</div>`;
   const go=i=>{if(host&&host.media){host.media(i===(song+1)%5?'next':'prev');return}song=i;pos=0;play=true;music();buildMusic()};
   $('mplay').onclick=()=>{play=!play;if(host&&host.media)host.media(play?'play':'pause');music();buildMusic()};$('mnext').onclick=()=>go(shuf?(song+2+Math.floor(Math.random()*3))%5:(song+1)%5);$('mprev').onclick=()=>pos*TRK[song%5].d>4?(pos=0):go((song+4)%5);
-  $('mshuf').onclick=()=>{shuf=!shuf;buildMusic()};$('mrep').onclick=()=>{rep=!rep;buildMusic()};
+  if($('mnotif'))$('mnotif').onclick=()=>host.open('notif');$('mshuf').onclick=()=>{shuf=!shuf;buildMusic()};$('mrep').onclick=()=>{rep=!rep;buildMusic()};
   p.querySelectorAll('.src button').forEach(b=>b.onclick=()=>{msrc=b.dataset.s;if(host&&host.media)host.media('source',msrc);buildMusic()});
   p.querySelectorAll('.q button[data-i]').forEach(b=>b.onclick=()=>go(+b.dataset.i));p.querySelectorAll('.q button[data-q]').forEach(b=>b.onclick=()=>host&&host.media&&host.media('queue',b.dataset.q));
   const drag=(el,at)=>el.addEventListener('pointerdown',e=>{const f0=at(e);if(f0==null)return;e.stopPropagation();el.setPointerCapture(e.pointerId);seeking=true;el.classList.add('drag');pos=f0;
@@ -991,6 +1009,9 @@ let REC=[[2,'out','14:32'],[0,'in','12:10'],[5,'miss','09:47'],[3,'out',['אתמ
 window.setContacts=list=>{PPL=list.map(x=>[x.name,x.name,x.number,x.fav?1:0]);if(cur&&cur.k==='tel')buildPhone()};
 const tail=n=>String(n).replace(/\D/g,'').slice(-9);window.setRecents=list=>{REC=list.map(x=>{let i=PPL.findIndex(p=>tail(p[2])===tail(x.number));if(i<0){PPL.push([x.name||x.number,x.name||x.number,x.number,0]);i=PPL.length-1}return[i,x.type,x.time]});if(cur&&cur.k==='tel')buildPhone()};
 let ptab='rec',dnum='',pjump='';
+/* what the car app is allowed to see (sent by the app); in the car no demo data is ever shown */
+let HS={};window.setHostState=o=>{HS=o||{};if(cur&&cur.k==='tel')buildPhone();if(cur&&cur.k==='mus')buildMusic();music()};
+if(host){PPL=[];REC=[];play=false;pos=0}
 const pnm=i=>PPL[i][lang==='he'?0:1];
 const avc=i=>AVC[i%AVC.length];
 const T9={2:'abcאבג',3:'defדהו',4:'ghiזחט',5:'jklיכל',6:'mnoמנס',7:'pqrsעפצ',8:'tuvקרש',9:'wxyzת'};
@@ -1003,9 +1024,11 @@ function buildPhone(){const p=$('scrp'),L=lang==='he';let favI=PPL.map((x,i)=>i)
     D.forEach(([d,l],i)=>{const a=(-90+i*36)*Math.PI/180;orb+=`<button class="dk" data-d="${d}" style="left:${300+226*Math.cos(a)}px;top:${300+226*Math.sin(a)}px"><b>${d}</b><small>${l||'&nbsp;'}</small></button>`});
     orb+=`<button class="ctr call" data-call>${svg('call')}<b>${tr(['חיוג','Call'])}</b></button>`}
   else{favI.forEach((i,k)=>{const a=(-90+k*360/Math.max(favI.length,1))*Math.PI/180;orb+=`<button class="fav" data-i="${i}" style="left:${300+222*Math.cos(a)}px;top:${300+222*Math.sin(a)}px"><div class="av" style="background:radial-gradient(circle at 50% 30%,${avc(i)},#111 120%)">${pnm(i)[0]}</div><span>${pnm(i)}</span></button>`});
-    orb+=`<div class="ctr">${svg('call')}<b>iPhone</b><span>${tr(['מחובר · סוללה 80%','Connected · 80%'])}</span><span class="sig">▂▄▆█</span></div>`}
+    orb+=host?`<div class="ctr">${svg('call')}<b>${HS.phone||tr(['טלפון','Phone'])}</b><span>${HS.phone?tr(['מחובר בבלוטות׳','Connected by Bluetooth']):tr(['דרך הבלוטות׳ של המכשיר','Through the unit\'s Bluetooth'])}</span></div>`:`<div class="ctr">${svg('call')}<b>iPhone</b><span>${tr(['מחובר · סוללה 80%','Connected · 80%'])}</span><span class="sig">▂▄▆█</span></div>`}
   p.innerHTML=hdr(['טלפון','Phone'])+`<div class="oc${ptab==='key'?' dial':''}"><div class="ring" style="box-shadow:inset 0 0 0 2px rgba(var(--c),.35),0 0 0 1px rgba(255,255,255,.04)"></div><div class="ring r2"></div>${orb}</div>
    <div class="pn" style="${side()};direction:${L?'rtl':'ltr'}"><div class="tabs">${[['rec',['אחרונות','Recents']],['ppl',['אנשי קשר','Contacts']],['key',['מקלדת','Keypad']]].map(([k,l])=>`<button data-t="${k}" aria-pressed="${k===ptab}">${tr(l)}</button>`).join('')}</div><div class="ls"></div></div>`;
+  if(host&&!PPL.length&&ptab!=='key'){const ls0=p.querySelector('.ls');ls0.innerHTML=`<div class="empty">${svg('call')}<b>${HS.contacts===false?tr(['צריך אישור לאנשי הקשר','Contacts permission needed']):tr(['אנשי הקשר עוד לא הגיעו','No contacts yet'])}</b><span>${HS.contacts===false?tr(['אשר ל־Orbit Drive גישה לאנשי קשר ולשיחות','Allow Orbit Drive to read contacts and calls']):tr(['ודא שהטלפון מחובר בבלוטות׳ ושסנכרון אנשי הקשר פעיל במכשיר','Make sure the phone is paired and contact sync is on'])}</span><div class="eb">${HS.contacts===false?`<button class="bt" data-h="app-settings">${tr(['אשר גישה','Allow access'])}</button>`:''}<button class="bt" data-h="btphone">${tr(['פתח את הטלפון של המכשיר','Open the unit\'s phone'])}</button></div></div>`;
+    ls0.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>host.open(b.dataset.h));p.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ptab=b.dataset.t;buildPhone()});return}
   const ls=p.querySelector('.ls'),row=i=>`<div class="it" data-row="${i}"><div class="av" style="background:${avc(i)}">${pnm(i)[0]}</div><div><b>${pnm(i)}</b><span style="direction:ltr;display:inline-block">${PPL[i][2]}</span></div><button class="cb" data-i="${i}">${svg('call')}</button></div>`;
   if(ptab==='rec')ls.innerHTML=REC.map(([i,k,tm])=>`<div class="it"><div class="av" style="background:${avc(i)}">${pnm(i)[0]}</div><div><b>${pnm(i)}</b><span class="${k==='miss'?'miss':''}">${{in:'↙',out:'↗',miss:'↙'}[k]} ${tr({in:['נכנסת','Incoming'],out:['יוצאת','Outgoing'],miss:['לא נענתה','Missed']}[k])} · ${tr(tm)}</span></div><button class="cb" data-i="${i}">${svg('call')}</button></div>`).join('');
   else if(ptab==='ppl'){const ord=PPL.map((x,i)=>i).sort((a,b)=>pnm(a).localeCompare(pnm(b),L?'he':'en'));let last='',h='';for(const i of ord){const f=pnm(i)[0];if(f!==last){h+=`<div class="lt" data-l="${f}">${f}</div>`;last=f}h+=row(i)}
@@ -1053,7 +1076,7 @@ let DEV=[{id:'com.waze',name:'Waze',c:'#33ccff',g:'nav'},{id:'com.spotify.music'
  {id:'com.ts.music',name:'Music Player',c:'#ff4f7a',g:'mus',system:1},{id:'com.ts.video',name:'Video',c:'#9a5cff',g:'yt',system:1},{id:'com.ts.files',name:'File Manager',c:'#f0b429',g:'fld',system:1},{id:'com.ts.avm',name:'Camera',c:'#8a8f99',g:'cam',system:1},
  {id:'com.ts.gallery',name:'Gallery',c:'#2ab3d6',g:'wx',system:1},{id:'com.ts.carsetting',name:'Car Settings',c:'#9aa0aa',g:'car',system:1},{id:'com.android.settings',name:'Android Settings',c:'#6b7280',g:'set',system:1},{id:'com.ts.eq',name:'Equalizer',c:'#e0475b',g:'snd2',system:1}];
 SV.snd2='<path d="M6 4v16M12 4v16M18 4v16"/><circle cx="6" cy="14" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="18" cy="16" r="2"/>';
-window.setApps=list=>{DEV=list.map(a=>({id:a.id,name:a.name,icon:a.icon,system:a.system}));if(cur&&cur.k==='app')buildAll()};
+if(host)DEV=[];window.setApps=list=>{DEV=list.map(a=>({id:a.id,name:a.name,icon:a.icon,system:a.system}));if(cur&&cur.k==='app')buildAll()};
 let aflt='all';
 function appIcon(a){if(a.icon)return`<img src="${a.icon}" alt="">`;if(a.g)return`<div class="gl" style="--g:${a.c}">${svg(a.g)}</div>`;return`<div class="gl" style="--g:${AVC[a.name.length%AVC.length]}"><b style="font-size:26px">${a.name[0]}</b></div>`}
 function launch(a){if(host&&host.launch)host.launch(a.id);else openExt(a.id,a.name)}
@@ -1070,7 +1093,7 @@ function buildAll(){const p=$('scrp'),L=lang==='he';const dl=DEV.filter(a=>!a.sy
 let dockMini=false;try{dockMini=localStorage.dockMini==='1'}catch(e){}
 function dockSp(v){const R0=26,c0=31,pt=a=>[c0+R0*Math.cos(a*Math.PI/180),c0+R0*Math.sin(a*Math.PI/180)],arc=(a,b)=>{const[x0,y0]=pt(a),[x1,y1]=pt(b);return`M${x0} ${y0}A${R0} ${R0} 0 ${b-a>180?1:0} 1 ${x1} ${y1}`};
   return`<div class="dsp"><svg viewBox="0 0 62 62"><path d="${arc(135,405)}" stroke="rgba(255,255,255,.12)" stroke-width="5" fill="none" stroke-linecap="round"/><path d="${arc(135,135+270*Math.min(1,Math.max(.002,v/200)))}" stroke="rgb(var(--c))" stroke-width="5" fill="none" stroke-linecap="round"/></svg><b>${Math.round(v)}</b></div>`}
-function buildDock(){const d=$('dock'),n=NOW?[NOW.title,NOW.artist]:T().songs[song];d.className=dockMini?'mini':'';
+function buildDock(){const d=$('dock'),n=NOW?[NOW.title,NOW.artist]:host?[tr(['לא מתנגן','Nothing playing']),'']:T().songs[song];d.className=dockMini?'mini':'';
   d.innerHTML=`<button class="ib hm" id="dhome">${svg('home')}</button><div class="ck" id="dck"></div><span id="dspw">${dockSp(speed)}</span><button class="ib onlymini" id="dpp2">${svg(play?'pp':'pl')}</button>
    <div class="dv full"></div><div class="ms full"><i style="background:${artOf(song)};background-size:cover;background-position:center"></i><div><b>${n[0]}</b><span>${n[1]}</span></div></div><button class="ib full" id="dpp">${svg(play?'pp':'pl')}</button><button class="ib full" id="dnx">${svg('nx')}</button>
    <div class="fill full"></div><button class="ib full" data-go="nav">${svg('nav')}</button><button class="ib full" data-go="mus">${svg('mus')}</button><button class="ib full" data-go="tel">${svg('call')}</button><div class="dv full"></div><button class="ib full" id="dvm">${svg('vm')}</button><button class="ib full" id="dvp">${svg('vp')}</button><div class="dv full"></div><button class="ib" id="dsz">${svg(dockMini?'up':'dn')}</button>`;

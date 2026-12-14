@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         web = WebView(this)
+        web.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
         setContentView(web)
         hideBars()
         Hub.main = web
@@ -74,6 +75,12 @@ class MainActivity : ComponentActivity() {
             if (ppl != "[]") Hub.jsMain("window.setContacts&&setContacts($ppl)")
             if (rec != "[]") Hub.jsMain("window.setRecents&&setRecents($rec)")
             Hub.lastNow?.let { Hub.jsMain("window.setNowPlaying&&setNowPlaying($it)") }
+            val state = JSONObject()
+                .put("contacts", CarData.has(this, Manifest.permission.READ_CONTACTS))
+                .put("calls", CarData.has(this, Manifest.permission.READ_CALL_LOG))
+                .put("notif", MediaListener.enabled(this))
+                .put("overlay", Settings.canDrawOverlays(this))
+            Hub.jsMain("window.setHostState&&setHostState($state)")
         }.start()
     }
 

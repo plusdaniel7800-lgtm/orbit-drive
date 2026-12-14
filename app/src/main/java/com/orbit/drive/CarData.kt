@@ -80,7 +80,53 @@ object CarData {
             }
         } catch (e: Exception) {
         }
+        if (arr.length() == 0) makerContacts(ctx)?.let { return it.toString() }
         return arr.toString()
+    }
+
+    /** Content providers of the unit's own apps that look like a Bluetooth phone book. */
+    fun makerProviders(ctx: Context): List<String> {
+        val maker = makerPackages(ctx).toSet()
+        return try {
+            ctx.packageManager.queryContentProviders(null as String?, 0, 0)
+                .filter { it.packageName in maker || !it.packageName.startsWith("com.android") && !it.packageName.startsWith("com.google") }
+                .flatMap { (it.authority ?: "").split(";") }
+                .filter { a -> listOf("bt", "phone", "contact", "call", "book", "pb").any { a.lowercase().contains(it) } }
+                .distinct()
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Tries those providers: the first one with a name column and a number column wins. */
+    fun makerContacts(ctx: Context): JSONArray? {
+        for (auth in makerProviders(ctx)) {
+            for (path in listOf("", "contacts", "contact", "phonebook", "pb", "book", "people")) {
+                try {
+                    val uri = android.net.Uri.parse("content://$auth" + if (path.isEmpty()) "" else "/$path")
+                    ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                        val cols = c.columnNames.map { it.lowercase() }
+                        val ni = cols.indexOfFirst { it.contains("name") }
+                        val pi = cols.indexOfFirst { it.contains("num") || it.contains("phone") || it.contains("tel") }
+                        if (ni < 0 || pi < 0 || ni == pi) return@use
+                        val arr = JSONArray()
+                        val seen = HashSet<String>()
+                        while (c.moveToNext() && arr.length() < 3000) {
+                            val name = c.getString(ni) ?: continue
+                            val num = c.getString(pi) ?: continue
+                            if (!seen.add(name + "|" + num.filter { it.isDigit() })) continue
+                            arr.put(JSONObject().put("name", name).put("number", num).put("fav", false))
+                        }
+                        if (arr.length() > 0) {
+                            Prefs.get(ctx).edit().putString("pbSource", uri.toString()).apply()
+                            return arr
+                        }
+                    }
+                } catch (e: Exception) {
+                }
+            }
+        }
+        return null
     }
 
     fun recents(ctx: Context): String {

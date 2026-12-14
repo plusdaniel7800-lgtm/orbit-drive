@@ -18,6 +18,10 @@ object Diag {
         val ppl = JSONArray(CarData.contacts(ctx)).length()
         add("אנשי קשר", ppl > 0, if (!hasPpl) "אין הרשאה" else if (ppl == 0) "0, אולי שמורים רק אצל היצרן" else "$ppl אנשי קשר")
 
+        val pb = Prefs.get(ctx).getString("pbSource", "") ?: ""
+        val prov = CarData.makerProviders(ctx)
+        add("ספר טלפונים של המכשיר", pb.isNotEmpty(), if (pb.isNotEmpty()) pb else if (prov.isEmpty()) "לא נמצא" else prov.joinToString(", "))
+
         val hasLog = CarData.has(ctx, Manifest.permission.READ_CALL_LOG)
         val rec = JSONArray(CarData.recents(ctx)).length()
         add("שיחות אחרונות", rec > 0, if (!hasLog) "אין הרשאה" else "$rec שיחות")
