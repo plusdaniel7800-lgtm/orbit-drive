@@ -27,6 +27,7 @@ class OverlayService : Service() {
             try {
                 ContextCompat.startForegroundService(ctx, Intent(ctx, OverlayService::class.java))
             } catch (e: Exception) {
+                Errors.add(ctx, "bar start: " + e.message)
             }
         }
 
@@ -64,7 +65,7 @@ class OverlayService : Service() {
             WindowManager.LayoutParams.MATCH_PARENT,
             (84 * s).toInt(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
         )
         params.gravity = Gravity.BOTTOM or Gravity.END
@@ -80,7 +81,9 @@ class OverlayService : Service() {
         try {
             w.addView(v, params)
             Hub.overlay = v
+            Prefs.get(this).edit().putLong("barShownAt", System.currentTimeMillis()).apply()
         } catch (e: Exception) {
+            Errors.add(this, "bar: " + e.message)
             stopSelf()
         }
     }

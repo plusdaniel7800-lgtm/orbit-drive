@@ -133,6 +133,12 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    /** Another app (Waze, CarPlay, Spotify...) is now in front of Orbit: show our bar over it. */
+    override fun onStop() {
+        super.onStop()
+        if (!isFinishing && !isChangingConfigurations && Settings.canDrawOverlays(this)) OverlayService.show(this)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent)

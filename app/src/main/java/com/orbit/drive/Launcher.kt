@@ -83,6 +83,11 @@ object Launcher {
                 start(ctx, Intent(Settings.ACTION_WIRELESS_SETTINGS))
             "swc" -> if (!launchPkg(ctx, findPkg(ctx, FIND.getValue("swc")), false)) start(ctx, Intent(Settings.ACTION_SETTINGS))
             "notif" -> start(ctx, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            "test-bar" -> {
+                if (!Settings.canDrawOverlays(ctx)) Hub.toast("צריך אישור להופיע מעל אפליקציות")
+                OverlayService.show(ctx)
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (Hub.mainVisible) OverlayService.hide() }, 8000)
+            }
             "app-settings" -> start(ctx, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)))
             "btphone" -> if (!launchPkg(ctx, findPkg(ctx, FIND.getValue("btphone")))) Hub.toast("לא נמצאה אפליקציית הטלפון של המכשיר")
             else -> launch(ctx, k)

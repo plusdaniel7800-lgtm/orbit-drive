@@ -382,6 +382,7 @@ const S=1,R=true,$=i=>document.getElementById(i),ui=$('ui'),TAU=Math.PI*2,Q=new 
 if(!window.CarHost&&window.CarNative){const N=window.CarNative,j=v=>JSON.stringify(v===undefined?null:v);window.CarHost={speak:(t,l)=>N.speak(String(t),l||'en-GB'),open:k=>N.open(String(k)),launch:id=>N.launch(String(id)),set:(k,v)=>N.set(String(k),j(v)),call:n=>N.call(String(n)),
   radio:(c,f)=>N.radio(String(c),String(f==null?'':f)),media:(c,a)=>N.media(String(c),String(a==null?'':a)),update:()=>N.update(),navTo:(a,b)=>N.navTo(String(a),String(b)),lang:l=>N.lang(String(l)),home:k=>N.home(String(k||'')),dockSize:m=>N.dockSize(!!m),diag:()=>JSON.parse(N.diag())}}
 const host=window.CarHost||null,still=Q.has('still');
+if(window.CarNative&&window.CarNative.log){const lg=m=>{try{window.CarNative.log(String(m).slice(0,300))}catch(e){}};addEventListener('error',e=>lg((Q.has('dock')?'[bar] ':'')+e.message+' @'+e.lineno));addEventListener('unhandledrejection',e=>lg('promise: '+(e.reason&&e.reason.message||e.reason)))}
 const RINGS={ruby:[[255,42,64],[255,170,150],'אדום'],amber:[[255,116,24],[255,214,160],'כתום'],ice:[[150,206,255],[255,255,255],'לבן קרח'],violet:[[134,84,255],[214,190,255],'סגול']};
 /* custom colour: any hue, any intensity */
 let cust={h:200,s:1};try{const v=JSON.parse(localStorage.cust||'null');if(v&&isFinite(v.h)&&isFinite(v.s))cust=v}catch(e){}
@@ -646,7 +647,7 @@ paint();
 
 /* ---------- demo data: speed and music (the Android app replaces these) ---------- */
 let drive=false,speed=0,sweep=0,play=true,pos=.3,song=0;
-let NOW=null;window.setNowPlaying=n=>{const same=NOW&&n&&NOW.title===n.title&&NOW.artist===n.artist;if(same&&!n.art&&NOW.art)n.art=NOW.art;NOW=n;if(seeking)return;if(typeof n.playing==='boolean')play=n.playing;if(n.pos!=null&&n.dur)pos=n.pos/n.dur;music();if(cur&&cur.k==='mus'&&!same)buildMusic();if($('ext').classList.contains('on')&&!same)buildDock()};
+let NOW=null;window.setNowPlaying=n=>{if(n&&!String(n.title||'').trim()){NOW=null;play=!!n.playing;music();return}const same=NOW&&n&&NOW.title===n.title&&NOW.artist===n.artist;if(same&&!n.art&&NOW.art)n.art=NOW.art;NOW=n;if(seeking)return;if(typeof n.playing==='boolean')play=n.playing;if(n.pos!=null&&n.dur)pos=n.pos/n.dur;music();if(cur&&cur.k==='mus'&&!same)buildMusic();if($('ext').classList.contains('on')&&!same)buildDock()};
 function tx(a){return a[lang==='he'?0:1]}
 function music(){const S2=T().songs,idle=host&&!NOW;$('sn').textContent=NOW?NOW.title:idle?tx(['לא מתנגן כרגע','Nothing playing']):S2[song][0];$('sr').textContent=NOW?NOW.artist:idle?tx(['לחץ כדי לבחור מוזיקה','Tap to choose music']):S2[song][1];$('pi').setAttribute('d',play?'M7 5h3.500v14H7zM13.500 5H17v14h-3.500z':'M8 5v14l11-7z')}music();
 $('pl').onclick=()=>{play=!play;if(host&&host.media)host.media(play?'play':'pause');music()};$('nx').onclick=()=>{if(host&&host.media)return host.media('next');song=(song+1)%3;pos=0;music()};$('pv').onclick=()=>{if(host&&host.media)return host.media('prev');song=(song+2)%3;pos=0;music()};
@@ -664,7 +665,7 @@ let slowSince=0;function beepOnce(){try{const a=beepOnce.a||(beepOnce.a=new (win
   {const al=cfg.alert&&speed>cfg.alertV;if(al!==ui.classList.contains('alert')){ui.classList.toggle('alert',al);if(al)beepOnce()}}if(speed>cfg.thr){slowSince=0;if(!drive&&cfg.autoNav&&host&&host.open)host.open('nav');setDrive(true)}else if(drive){if(speed<3){if(!slowSince)slowSince=t;else if(t-slowSince>4)setDrive(false)}else slowSince=0}}
 
 /* ---------- 3D car: drag to turn, tap to flash ---------- */
-const REST=[.6,.82,.52][S-1],V=Car3D($('cv'));let yv=0,hold=false,moved=0,idle=0,bootAt=-1e9,winkAt=-1e9,sig='';
+const REST=[.6,.82,.52][S-1],V=Q.has('dock')?null:Car3D($('cv'));let yv=0,hold=false,moved=0,idle=0,bootAt=-1e9,winkAt=-1e9,sig='';
 if(V){V.ready.then(()=>{sig=''});V.yaw=REST;V.pitch=S===2?.13:.16;V.span=S===3?535:515;V.aim=S===2?62:66;const q=$('cv');let px;
   q.addEventListener('pointerdown',e=>{if(ui.classList.contains('off'))return;e.stopPropagation();dragged=false;hold=true;moved=0;px=e.clientX;yv=0;bootAt=-1e9;try{q.setPointerCapture(e.pointerId)}catch(_){}});
   q.addEventListener('pointermove',e=>{if(!hold)return;const d=(e.clientX-px)/K*.0085;px=e.clientX;moved+=Math.abs(d);V.yaw+=d;yv=.6*yv+.4*d*30});
@@ -793,7 +794,7 @@ const saveCfg=()=>{try{localStorage.cfg=JSON.stringify(cfg)}catch(e){}};
 const tr=x=>Array.isArray(x)?x[lang==='he'?0:1]:x;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)}
 function hostSet(k,v){if(host&&host.set)try{host.set(k,v)}catch(e){}}
-function applyCfg(){$('dim').style.opacity=host?0:(1-cfg.bright/100)*.7;hostSet('brightness',cfg.bright)}
+function applyCfg(init){$('dim').style.opacity=host?0:(1-cfg.bright/100)*.7;if(!init)hostSet('brightness',cfg.bright)}
 const ICO={disp:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
  snd:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
  con:'<path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1"/>',
@@ -905,6 +906,7 @@ function catRows(c){switch(c){
     {type:'bt',t:['ניקוי היסטוריה','Clear history'],u:['יעדים אחרונים ושירים','Recent places and songs'],b:['נקה','Clear'],act:()=>toast(tr(['ההיסטוריה נוקתה','History cleared']))}],a:[]};
   case 'sys':return{m:[{type:'tg',k:'upd',t:['עדכונים אוטומטיים','Automatic updates'],u:['העיצוב מתעדכן לבד בכל הדלקה','Design updates itself on start']},
     {type:'bt',t:['בדיקת המכשיר','Unit check'],u:['בודק מה המכשיר מאפשר: אנשי קשר, רדיו, נתוני רכב','What the unit allows: contacts, radio, car data'],b:['בדוק','Check'],w:1,act:()=>{if(!host||!host.diag){toast(tr(['זמין במכשיר ברכב','Available on the car unit']));return}DIAG=host.diag();DIAG.unshift({name:'מסך',ok:true,info:`${(window.SCREEN||[innerWidth,innerHeight]).join('×')} · יחס ${devicePixelRatio} · קנה מידה ${K.toFixed(2)}`});buildSet()}},
+    {type:'bt',t:['בדיקת הפס מעל אפליקציות','Test the bar over apps'],u:['הפס יופיע כאן ל־8 שניות','The bar appears here for 8 seconds'],b:['הצג','Show'],w:1,act:()=>host&&host.open?host.open('test-bar'):toast(tr(['זמין במכשיר ברכב','Available on the car unit']))},
     ...(DIAG?[{type:'kv',w:1,t:['תוצאות הבדיקה','Check results'],rows:DIAG.map(d=>[d.name,(d.ok?'✓ ':'✗ ')+d.info])}]:[]),
     {type:'bt',t:['בדיקת עדכונים','Check for updates'],b:['בדוק עכשיו','Check now'],act:()=>host&&host.update?host.update():toast(tr(['הגרסה עדכנית','You\'re up to date']))},
     {type:'kv',t:['אחסון','Storage'],rows:[[['פנוי','Free'],'21.4 / 32 GB'],[['זיכרון','RAM'],'1.6 / 4 GB']]},
@@ -947,7 +949,7 @@ $('setp').addEventListener('pointerdown',e=>e.stopPropagation());
 const swcSeen={};window.carKey=k=>{swcSeen[k]=1;for(const el of document.querySelectorAll(`.swk [data-k="${k}"]`)){el.classList.add('hit','ok');setTimeout(()=>el.classList.remove('hit'),350)}
   if(!host&&k==='vup')stepVol(1);if(!host&&k==='vdn')stepVol(-1);if(k==='next'&&!host){song=(song+1)%3;music()}if(k==='prev'&&!host){song=(song+2)%3;music()}};
 addEventListener('keydown',e=>{const m={AudioVolumeUp:'vup',AudioVolumeDown:'vdn',MediaTrackNext:'next',MediaTrackPrevious:'prev',MediaPlayPause:'play',Call:'call',HeadsetHook:'call',Enter:null}[e.key];if(m)window.carKey(m)});
-applyCfg();
+applyCfg(true);
 
 /* ---------- music player ---------- */
 const TRK=[{h:350,d:214},{h:20,d:187},{h:200,d:241},{h:280,d:198},{h:120,d:226}],TRKN=[['שיר לדוגמה','אמן לדוגמה'],['שיר לדוגמה 2','אמן לדוגמה'],['שיר לדוגמה 3','אמן לדוגמה'],['שיר לדוגמה 4','אמן אחר'],['שיר לדוגמה 5','אמן אחר']],TRKE=[['Sample song','Sample artist'],['Sample song 2','Sample artist'],['Sample song 3','Sample artist'],['Sample song 4','Another artist'],['Sample song 5','Another artist']];

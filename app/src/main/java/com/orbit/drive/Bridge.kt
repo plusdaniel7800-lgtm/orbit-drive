@@ -23,4 +23,5 @@ class Bridge(ctx: Context) {
     @JavascriptInterface fun home(k: String) { ui.post { Launcher.home(app, k) } }
     @JavascriptInterface fun dockSize(mini: Boolean) { ui.post { OverlayService.resize(mini) } }
     @JavascriptInterface fun diag(): String = Diag.run(app)
+    @JavascriptInterface fun log(msg: String) { Errors.add(app, msg) }
 }

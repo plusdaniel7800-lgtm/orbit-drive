@@ -17,6 +17,13 @@ import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.app.Notification
+import android.media.session.MediaSession
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONObject
 
@@ -30,6 +37,7 @@ class MediaListener : NotificationListenerService() {
     private var msm: MediaSessionManager? = null
     private var artKey = ""
     private var artData = ""
+    private var lastPlain: Array<Any>? = null
 
     private val cb = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) { push() }
@@ -50,6 +58,71 @@ class MediaListener : NotificationListenerService() {
         }
     }
 
+    /** Players that post a media notification: use its session; if it has none, read the title from the notification itself. */
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        val n = sbn.notification ?: return
+        val ex = n.extras ?: return
+        val token: MediaSession.Token? = try {
+            ex.getParcelable<MediaSession.Token>(Notification.EXTRA_MEDIA_SESSION)
+        } catch (e: Exception) { null }
+        if (token != null) {
+            Errors.seen(this, "mediaSeen", "session:" + sbn.packageName)
+            val c = MediaController(this, token)
+            if (controller == null || c.playbackState?.state == PlaybackState.STATE_PLAYING) pick(listOf(c))
+            return
+        }
+        val pkg = sbn.packageName.lowercase()
+        val musicish = listOf("music", "btmusic", "bluetooth", "a2dp", "zlink", "carplay", "audio", "media", "player").any { pkg.contains(it) }
+        if (!musicish || controller != null) return
+        val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: return
+        val text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
+        Errors.seen(this, "mediaSeen", "notification:" + sbn.packageName)
+        pushPlain(title, text, sbn.packageName, true)
+    }
+
+    /** Song info from a plain source (notification or music broadcast). */
+    private fun pushPlain(title: String, artist: String, app: String, playing: Boolean) {
+        if (title.isBlank()) return
+        lastPlain = arrayOf(title, artist, app, playing)
+        val o = JSONObject().put("title", title).put("artist", artist).put("playing", playing).put("app", app)
+        val key = "$app|$title|$artist"
+        if (key != artKey) {
+            artKey = key
+            artData = ""
+            lookupArt(key, title, artist)
+        }
+        if (artData.isNotEmpty()) o.put("art", artData)
+        Hub.lastNow = o.toString()
+        Hub.js("window.setNowPlaying&&setNowPlaying($o)")
+    }
+
+    private val metaReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            if (controller != null) return
+            val title = i.getStringExtra("track") ?: i.getStringExtra("title") ?: return
+            val artist = i.getStringExtra("artist") ?: ""
+            val playing = if (i.hasExtra("playing")) i.getBooleanExtra("playing", true) else if (i.hasExtra("isPlaying")) i.getBooleanExtra("isPlaying", true) else true
+            Errors.seen(this@MediaListener, "mediaSeen", "broadcast:" + (i.action ?: ""))
+            pushPlain(title, artist, i.action ?: "", playing)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val f = IntentFilter()
+        for (a in listOf(
+            "com.android.music.metachanged", "com.android.music.playstatechanged", "com.spotify.music.metadatachanged",
+            "com.htc.music.metachanged", "com.sec.android.app.music.metachanged", "com.miui.player.metachanged",
+            "com.android.bluetooth.a2dp-sink.metachanged", "android.bluetooth.avrcp-controller.profile.action.TRACK_EVENT"
+        )) f.addAction(a)
+        try { ContextCompat.registerReceiver(this, metaReceiver, f, ContextCompat.RECEIVER_EXPORTED) } catch (e: Exception) {}
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(metaReceiver) } catch (e: Exception) {}
+        super.onDestroy()
+    }
+
     override fun onListenerDisconnected() {
         try { msm?.removeOnActiveSessionsChangedListener(sessions) } catch (e: Exception) {}
         controller?.unregisterCallback(cb)
@@ -58,6 +131,7 @@ class MediaListener : NotificationListenerService() {
     }
 
     private fun pick(list: List<MediaController>?) {
+        list?.forEach { Errors.seen(this, "mediaSeen", "session:" + it.packageName) }
         val c = list?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list?.firstOrNull()
         if (c != null && controller != null && c.sessionToken == controller?.sessionToken) return
         controller?.unregisterCallback(cb)
@@ -126,7 +200,9 @@ class MediaListener : NotificationListenerService() {
                         Handler(Looper.getMainLooper()).post {
                             if (artKey == key) {
                                 artData = data
-                                push()
+                                val lp = lastPlain
+                                if (controller != null) push()
+                                else if (lp != null) pushPlain(lp[0] as String, lp[1] as String, lp[2] as String, lp[3] as Boolean)
                             }
                         }
                     }

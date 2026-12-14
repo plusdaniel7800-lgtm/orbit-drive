@@ -44,8 +44,17 @@ object Diag {
         add("בהירות המכשיר", Settings.System.canWrite(ctx), if (Settings.System.canWrite(ctx)) "מאושר" else "רק בתוך Orbit")
         add("קול הברכה", Speech.ready(), if (Speech.voiceName.isNotEmpty()) Speech.voiceName else "קול ברירת מחדל")
 
+        val media = Errors.seenList(ctx, "mediaSeen")
+        add("מקורות מוזיקה שזוהו", media.isNotEmpty(), if (media.isEmpty()) "עוד לא זוהה נגן. הפעל שיר ובדוק שוב" else media.joinToString(", "))
+
+        val barAt = Prefs.get(ctx).getLong("barShownAt", 0L)
+        add("הפס הופיע לאחרונה", barAt > 0, if (barAt == 0L) "עוד לא" else android.text.format.DateFormat.format("HH:mm dd/MM", barAt).toString())
+
+        val errs = Errors.list(ctx)
+        add("שגיאות אחרונות", errs.isEmpty(), if (errs.isEmpty()) "אין" else errs.joinToString(" | "))
+
         val maker = CarData.makerPackages(ctx)
-        add("אפליקציות יצרן", true, maker.take(40).joinToString(", ").ifEmpty { "—" })
+        add("אפליקציות יצרן", true, maker.joinToString(", ").ifEmpty { "—" })
 
         val web = maxOf(Prefs.get(ctx).getInt("webVersion", 0), Web.bundledVersion(ctx))
         add("גרסה", true, "אפליקציה ${BuildConfig.VERSION_NAME} · עיצוב $web")
