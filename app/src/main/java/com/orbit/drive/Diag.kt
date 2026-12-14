@@ -1,0 +1,50 @@
+package com.orbit.drive
+
+import android.Manifest
+import android.content.Context
+import android.provider.Settings
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Settings > System > Unit check: what this head unit lets Orbit reach. */
+object Diag {
+    fun run(ctx: Context): String {
+        val out = JSONArray()
+        fun add(name: String, ok: Boolean, info: String) {
+            out.put(JSONObject().put("name", name).put("ok", ok).put("info", info))
+        }
+
+        val hasPpl = CarData.has(ctx, Manifest.permission.READ_CONTACTS)
+        val ppl = JSONArray(CarData.contacts(ctx)).length()
+        add("אנשי קשר", ppl > 0, if (!hasPpl) "אין הרשאה" else if (ppl == 0) "0, אולי שמורים רק אצל היצרן" else "$ppl אנשי קשר")
+
+        val hasLog = CarData.has(ctx, Manifest.permission.READ_CALL_LOG)
+        val rec = JSONArray(CarData.recents(ctx)).length()
+        add("שיחות אחרונות", rec > 0, if (!hasLog) "אין הרשאה" else "$rec שיחות")
+
+        val gps = CarData.gpsOn(ctx)
+        val fix = Hub.lastLoc
+        add("GPS ומהירות", gps && fix != null, if (!gps) "כבוי" else if (fix == null) "מחכה לקליטה" else "קליטה תקינה")
+
+        val radio = Launcher.findPkg(ctx, Launcher.FIND.getValue("radio"))
+        add("רדיו", radio != null, radio ?: "לא נמצאה אפליקציית רדיו")
+
+        val can = CarData.makerPackages(ctx).filter { p -> listOf("can", "carsetting", "canbus", "vehicle", "mcu").any { p.lowercase().contains(it) } }
+        add("נתוני רכב (CAN)", can.isNotEmpty(), if (can.isEmpty()) "לא נמצא" else can.joinToString(", "))
+
+        val cp = Launcher.findPkg(ctx, Launcher.FIND.getValue("carplay"))
+        add("CarPlay", cp != null, cp ?: "לא נמצא")
+
+        add("הפס מעל אפליקציות", Settings.canDrawOverlays(ctx), if (Settings.canDrawOverlays(ctx)) "מאושר" else "צריך אישור")
+        add("השיר שמתנגן", MediaListener.enabled(ctx), if (MediaListener.enabled(ctx)) "מאושר" else "צריך אישור גישה להתראות")
+        add("בהירות המכשיר", Settings.System.canWrite(ctx), if (Settings.System.canWrite(ctx)) "מאושר" else "רק בתוך Orbit")
+        add("קול הברכה", Speech.ready(), if (Speech.voiceName.isNotEmpty()) Speech.voiceName else "קול ברירת מחדל")
+
+        val maker = CarData.makerPackages(ctx)
+        add("אפליקציות יצרן", true, maker.take(40).joinToString(", ").ifEmpty { "—" })
+
+        val web = maxOf(Prefs.get(ctx).getInt("webVersion", 0), Web.bundledVersion(ctx))
+        add("גרסה", true, "אפליקציה ${BuildConfig.VERSION_NAME} · עיצוב $web")
+        return out.toString()
+    }
+}

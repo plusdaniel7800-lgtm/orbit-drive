@@ -1,0 +1,85 @@
+# Builds the Android app and publishes it, with the design, to GitHub Pages.
+# Every push to main: new design for the car (it updates itself), and a fresh APK.
+name: Build Orbit Drive
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versions
+        run: |
+          echo "VERSION_CODE=$(cat app/version.txt)" >> $GITHUB_ENV
+          echo "UPDATE_URL=https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}" >> $GITHUB_ENV
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Signing key
+        env:
+          KS: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          mkdir -p keystore
+          PASS="${KS_PASS:-android}"
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > keystore/orbit.jks
+          else
+            keytool -genkeypair -keystore keystore/orbit.jks -alias orbit -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=Orbit Drive"
+          fi
+          echo "KEYSTORE_PATH=$PWD/keystore/orbit.jks" >> $GITHUB_ENV
+          echo "KEYSTORE_PASS=$PASS" >> $GITHUB_ENV
+
+      - name: Put the latest design inside the app
+        run: |
+          cp web/index.html app/src/main/assets/web/index.html
+          echo "${{ github.run_number }}" > app/src/main/assets/web/version.txt
+
+      - name: Build the APK
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Prepare the site
+        run: |
+          mkdir -p site
+          cp web/index.html site/index.html
+          cp web/install.html site/install.html
+          cp app/build/outputs/apk/release/app-release.apk site/orbit-drive.apk
+          printf '{"web": %s, "apk": %s, "apkUrl": "%s/orbit-drive.apk"}\n' "${{ github.run_number }}" "$VERSION_CODE" "$UPDATE_URL" > site/version.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbit-drive-apk
+          path: site/orbit-drive.apk
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

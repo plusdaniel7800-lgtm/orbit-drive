@@ -1,0 +1,26 @@
+package com.orbit.drive
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.webkit.JavascriptInterface
+
+/** What the interface can ask the car to do. In the page it is window.CarNative (wrapped as CarHost). */
+class Bridge(ctx: Context) {
+    private val app = ctx.applicationContext
+    private val ui = Handler(Looper.getMainLooper())
+
+    @JavascriptInterface fun speak(text: String, lang: String) { Speech.say(app, text) }
+    @JavascriptInterface fun open(k: String) { ui.post { Launcher.open(app, k) } }
+    @JavascriptInterface fun launch(id: String) { ui.post { Launcher.launch(app, id) } }
+    @JavascriptInterface fun set(key: String, json: String) { ui.post { Controls.set(app, key, json) } }
+    @JavascriptInterface fun call(number: String) { ui.post { Launcher.call(app, number) } }
+    @JavascriptInterface fun radio(cmd: String, arg: String) { ui.post { Launcher.radio(app, cmd, arg) } }
+    @JavascriptInterface fun media(cmd: String, arg: String) { ui.post { Controls.media(app, cmd, arg) } }
+    @JavascriptInterface fun update() { Updater.check(app, true) }
+    @JavascriptInterface fun navTo(lat: String, lon: String) { ui.post { Launcher.navTo(app, lat, lon) } }
+    @JavascriptInterface fun lang(l: String) { Prefs.get(app).edit().putString("lang", l).apply() }
+    @JavascriptInterface fun home(k: String) { ui.post { Launcher.home(app, k) } }
+    @JavascriptInterface fun dockSize(mini: Boolean) { ui.post { OverlayService.resize(mini) } }
+    @JavascriptInterface fun diag(): String = Diag.run(app)
+}

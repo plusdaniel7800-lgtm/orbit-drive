@@ -1,0 +1,116 @@
+package com.orbit.drive
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.core.content.ContextCompat
+
+/** Opens apps, settings screens, calls and navigation. */
+object Launcher {
+    private val ALIASES = mapOf(
+        "waze" to listOf("com.waze"),
+        "gmaps" to listOf("com.google.android.apps.maps"),
+        "moovit" to listOf("com.tranzmate"),
+        "spotify" to listOf("com.spotify.music"),
+        "ytm" to listOf("com.google.android.apps.youtube.music"),
+        "chrome" to listOf("com.android.chrome"),
+        "aa" to listOf("com.google.android.projection.gearhead"),
+    )
+
+    /** Words that find the unit's own apps; package names differ between firmwares. */
+    val FIND = mapOf(
+        "carplay" to listOf("carplay", "zlink", "carlink", "autokit", "carbit"),
+        "cam" to listOf("avm", "reverse", "backcar", "camera"),
+        "files" to listOf("filemanager", "explorer", "file"),
+        "radio" to listOf("radio", "fm"),
+        "btmusic" to listOf("btmusic", "bluetooth music", "a2dp"),
+        "music" to listOf("music"),
+        "swc" to listOf("steer", "swc", "wheel", "carsetting", "canbus"),
+        "weather" to listOf("weather"),
+        "cal" to listOf("calendar"),
+        "msg" to listOf("whatsapp", "messag", "mms"),
+    )
+
+    fun start(ctx: Context, intent: Intent): Boolean = try {
+        ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    fun findPkg(ctx: Context, words: List<String>): String? {
+        val pm = ctx.packageManager
+        val acts = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        for (w in words) {
+            val hit = acts.firstOrNull {
+                val pkg = it.activityInfo.packageName
+                pkg != ctx.packageName && (pkg.lowercase().contains(w) || it.loadLabel(pm).toString().lowercase().contains(w))
+            }
+            if (hit != null) return hit.activityInfo.packageName
+        }
+        return null
+    }
+
+    fun launchPkg(ctx: Context, pkg: String?, withBar: Boolean = true): Boolean {
+        if (pkg == null || pkg == ctx.packageName) return false
+        val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        val ok = start(ctx, i)
+        if (ok && withBar) OverlayService.show(ctx)
+        return ok
+    }
+
+    fun launch(ctx: Context, id: String) {
+        val ok = when {
+            id == "android-settings" -> start(ctx, Intent(Settings.ACTION_SETTINGS))
+            ALIASES.containsKey(id) -> ALIASES.getValue(id).any { launchPkg(ctx, it) }
+            FIND.containsKey(id) -> launchPkg(ctx, findPkg(ctx, FIND.getValue(id)))
+            else -> launchPkg(ctx, id)
+        }
+        if (!ok) Hub.toast("האפליקציה לא נמצאה במכשיר")
+    }
+
+    fun open(ctx: Context, k: String) {
+        when (k) {
+            "nav" -> launch(ctx, Prefs.get(ctx).getString("navApp", "waze") ?: "waze")
+            "drv" -> launch(ctx, "carplay")
+            "bluetooth" -> start(ctx, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            "wifi" -> start(ctx, Intent(Settings.ACTION_WIFI_SETTINGS))
+            "hotspot" -> if (!start(ctx, Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings")))
+                start(ctx, Intent(Settings.ACTION_WIRELESS_SETTINGS))
+            "swc" -> if (!launchPkg(ctx, findPkg(ctx, FIND.getValue("swc")), false)) start(ctx, Intent(Settings.ACTION_SETTINGS))
+            else -> launch(ctx, k)
+        }
+    }
+
+    fun call(ctx: Context, number: String) {
+        val uri = Uri.parse("tel:" + Uri.encode(number))
+        val canCall = ContextCompat.checkSelfPermission(ctx, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+        if (!(canCall && start(ctx, Intent(Intent.ACTION_CALL, uri)))) start(ctx, Intent(Intent.ACTION_DIAL, uri))
+    }
+
+    fun navTo(ctx: Context, lat: String, lon: String) {
+        val waze = Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?ll=$lat,$lon&navigate=yes")).setPackage("com.waze")
+        if (!start(ctx, waze)) start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon")))
+        OverlayService.show(ctx)
+    }
+
+    /** Direct tuning depends on the unit's firmware; until the unit check finds a way in, open its own radio. */
+    fun radio(ctx: Context, cmd: String, @Suppress("UNUSED_PARAMETER") arg: String) {
+        if (cmd == "open") launch(ctx, "radio")
+    }
+
+    /** From the bar over other apps: back to Orbit, optionally straight into one of its screens. */
+    fun home(ctx: Context, k: String) {
+        if (k == "nav") {
+            open(ctx, "nav"); return
+        }
+        OverlayService.hide()
+        val i = Intent(ctx, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra("go", k)
+        start(ctx, i)
+    }
+}

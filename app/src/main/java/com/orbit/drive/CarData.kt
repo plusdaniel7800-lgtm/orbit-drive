@@ -1,0 +1,160 @@
+package com.orbit.drive
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Looper
+import android.provider.CallLog
+import android.provider.ContactsContract
+import android.text.format.DateUtils
+import android.util.Base64
+import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Real data from the unit: speed, contacts, recent calls and installed apps. */
+object CarData {
+    private var lm: LocationManager? = null
+
+    fun has(ctx: Context, perm: String) = ContextCompat.checkSelfPermission(ctx, perm) == PackageManager.PERMISSION_GRANTED
+
+    private val listener = LocationListener { loc ->
+        Hub.lastLoc = loc
+        if (loc.hasSpeed()) {
+            val kmh = loc.speed * 3.6
+            Hub.lastSpeed = kmh
+            Hub.js("window.setSpeed&&setSpeed(${String.format(Locale.US, "%.1f", kmh)})")
+        }
+        Hub.js("window.setPos&&setPos(${loc.latitude},${loc.longitude})")
+    }
+
+    @SuppressLint("MissingPermission")
+    fun startGps(ctx: Context) {
+        if (lm != null || !has(ctx, Manifest.permission.ACCESS_FINE_LOCATION)) return
+        val m = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        try {
+            m.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, listener, Looper.getMainLooper())
+            lm = m
+        } catch (e: Exception) {
+            lm = null
+        }
+    }
+
+    fun gpsOn(ctx: Context): Boolean {
+        val m = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        return try { m.isProviderEnabled(LocationManager.GPS_PROVIDER) } catch (e: Exception) { false }
+    }
+
+    fun contacts(ctx: Context): String {
+        val arr = JSONArray()
+        if (!has(ctx, Manifest.permission.READ_CONTACTS)) return arr.toString()
+        val seen = HashSet<String>()
+        try {
+            ctx.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.STARRED
+                ),
+                null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val name = c.getString(0) ?: continue
+                    val num = c.getString(1) ?: continue
+                    if (!seen.add(name + "|" + num.filter { it.isDigit() })) continue
+                    arr.put(JSONObject().put("name", name).put("number", num).put("fav", c.getInt(2) == 1))
+                }
+            }
+        } catch (e: Exception) {
+        }
+        return arr.toString()
+    }
+
+    fun recents(ctx: Context): String {
+        val arr = JSONArray()
+        if (!has(ctx, Manifest.permission.READ_CALL_LOG)) return arr.toString()
+        val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault())
+        val day = SimpleDateFormat("EEEE", Locale("he"))
+        try {
+            ctx.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.CACHED_NAME),
+                null, null, CallLog.Calls.DATE + " DESC"
+            )?.use { c ->
+                var n = 0
+                while (c.moveToNext() && n < 40) {
+                    val num = c.getString(0) ?: continue
+                    val type = when (c.getInt(1)) {
+                        CallLog.Calls.INCOMING_TYPE -> "in"
+                        CallLog.Calls.OUTGOING_TYPE -> "out"
+                        else -> "miss"
+                    }
+                    val d = c.getLong(2)
+                    val time = if (DateUtils.isToday(d)) hhmm.format(Date(d)) else day.format(Date(d))
+                    arr.put(JSONObject().put("number", num).put("name", c.getString(3) ?: "").put("type", type).put("time", time))
+                    n++
+                }
+            }
+        } catch (e: Exception) {
+        }
+        return arr.toString()
+    }
+
+    fun apps(ctx: Context): String {
+        val pm = ctx.packageManager
+        val acts = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        val arr = JSONArray()
+        val seen = HashSet<String>()
+        for (ri in acts.sortedBy { it.loadLabel(pm).toString().lowercase() }) {
+            val pkg = ri.activityInfo.packageName
+            if (pkg == ctx.packageName || !seen.add(pkg)) continue
+            val system = (ri.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            arr.put(
+                JSONObject()
+                    .put("id", pkg)
+                    .put("name", ri.loadLabel(pm).toString())
+                    .put("system", system)
+                    .put("icon", iconData(ri.loadIcon(pm)))
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun iconData(d: Drawable): String {
+        return try {
+            val size = 96
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val cv = Canvas(bmp)
+            d.setBounds(0, 0, size, size)
+            d.draw(cv)
+            val out = ByteArrayOutputStream()
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+            "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    /** Pre-installed packages that are not stock Android/Google: tells us how this firmware names its own apps. */
+    fun makerPackages(ctx: Context): List<String> {
+        val pm = ctx.packageManager
+        return pm.getInstalledApplications(0)
+            .filter { (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0 }
+            .map { it.packageName }
+            .filter { !it.startsWith("com.android") && !it.startsWith("com.google") && !it.startsWith("android") && it != "com.qualcomm" }
+            .sorted()
+    }
+}
