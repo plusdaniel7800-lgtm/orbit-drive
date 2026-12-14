@@ -159,7 +159,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideBars()
+        if (hasFocus) {
+            hideBars()
+            // the visible size can change once the system bars hide: re-fit the screen
+            ui.postDelayed({ Hub.jsMain("window.fit&&fit()") }, 300)
+        }
     }
 
     private fun hideBars() {

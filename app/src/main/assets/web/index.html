@@ -102,7 +102,7 @@ canvas{display:block}
 .bt{height:50px;border-radius:25px;padding:0 24px;font-size:18px;font-weight:600;background:rgba(var(--c),.35);border:1px solid rgba(var(--c),.6);color:#fff;align-self:flex-start}
 .sw{display:flex;gap:14px;flex-wrap:wrap}.sw button{width:50px;height:50px;border-radius:50%;background:rgb(var(--d));opacity:.75}.sw button[aria-pressed=true]{opacity:1;box-shadow:0 0 0 4px #0c0e12,0 0 0 7px rgb(var(--d))}
 .sw .any{background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red)}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:10px 24px;font-size:17px}.kv span{color:#8d939d}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 24px;font-size:17px}.kv b{overflow-wrap:anywhere;font-size:15px;font-weight:600}.kv span{color:#8d939d}
 #toast{position:absolute;left:50%;bottom:34px;z-index:95;transform:translate(-50%,20px);opacity:0;padding:14px 26px;border-radius:26px;background:rgba(20,22,28,.95);border:1px solid rgba(var(--c),.5);font-size:18px;pointer-events:none;transition:opacity .3s,transform .3s}#toast.on{opacity:1;transform:translate(-50%,0)}
 #back{outline:none}
 /* variant B: categories on an orbit, round dials */
@@ -390,7 +390,12 @@ function setCust(){const a=hsv(cust.h,cust.s,1);RINGS.custom=[a,a.map(x=>Math.ro
 setCust();
 let ring=['ruby','ice','amber'][S-1];try{const r=localStorage['ring'+S];if(r in RINGS)ring=r}catch(e){}
 let A,B,K=1;const c=(k,a)=>`rgba(${k.join()},${a})`,mod=(a,n)=>((a%n)+n)%n,lerp=(a,b,t)=>a+(b-a)*t;
-function fit(){if(Q.has('dock')){K=(+Q.get('w')||Math.max(innerWidth,screen.width))/1280;ui.style.left=(innerWidth-1280*K)+'px';ui.style.top=(innerHeight-720*K)+'px';ui.style.transformOrigin='0 0';ui.style.transform=`scale(${K})`;return}K=still?1:Math.min(innerWidth/1280,innerHeight/720);if(still){ui.style.left=ui.style.top=0;return}ui.style.transform=`scale(${K}) translate(-50%,-50%)`}addEventListener('resize',fit);fit();
+function fit(){if(Q.has('dock')){K=(+Q.get('w')||Math.max(innerWidth,screen.width))/1280;ui.style.left=(innerWidth-1280*K)+'px';ui.style.top=(innerHeight-720*K)+'px';ui.style.transformOrigin='0 0';ui.style.transform=`scale(${K})`;return}if(still){K=1;ui.style.left=ui.style.top=0;return}
+  /* the real visible size (some units report the layout size wrong at start), plus the user's own fine-tune from Settings > Display */
+  const vv=window.visualViewport,de=document.documentElement,w=Math.round(Math.min(vv?vv.width:1e9,de.clientWidth||1e9,innerWidth)),h=Math.round(Math.min(vv?vv.height:1e9,de.clientHeight||1e9,innerHeight));
+  let zoom=100,ox=0,oy=0;try{const c0=JSON.parse(localStorage.cfg||'{}');zoom=+c0.zoom||100;ox=+c0.ox||0;oy=+c0.oy||0}catch(e){}
+  K=Math.min(w/1280,h/720)*zoom/100;ui.style.left=(w/2+ox)+'px';ui.style.top=(h/2+oy)+'px';ui.style.transform=`scale(${K}) translate(-50%,-50%)`;window.SCREEN=[w,h]}
+addEventListener('resize',fit);addEventListener('orientationchange',fit);if(window.visualViewport)visualViewport.addEventListener('resize',fit);fit();for(const d of[100,400,1200,3000])setTimeout(fit,d);window.fit=fit;
 if(S===3||R)ui.append($('drv')),$('drv').style.zIndex=41;
 
 /*CORE*/let x;const TEL=new Path2D('M13.2 21.600c2.800 5.600 7.600 10.200 13.200 13.200l4.400-4.400c.6-.6 1.400-.8 2-.4 2.200.8 4.600 1.200 7.200 1.200 1.200 0 2 .8 2 2V40c0 1.200-.8 2-2 2C21.200 42 6 26.800 6 8c0-1.200.8-2 2-2h7c1.200 0 2 .8 2 2 0 2.600.4 5 1.200 7.200.2.600 0 1.400-.4 2z');
@@ -774,7 +779,7 @@ window.setLang=l=>{if(l in TXT){lang=l;applyLang()}};
 
 /* ---------- settings ---------- */
 const cfg={bright:100,night:'auto',vol:60,navvol:70,greet:true,wifi:true,bt:true,src:'auto',thr:8,upd:true,
-  nightBr:45,clock24:true,fx:true,anim:'full',saver:'clock',saverMin:5,units:'kmh',
+  nightBr:45,clock24:true,zoom:100,ox:0,oy:0,fx:true,anim:'full',saver:'clock',saverMin:5,units:'kmh',
   eqp:'flat',eq:[0,0,0,0,0,0,0,0,0,0],bass:0,treble:0,loud:true,sub:4,bal:[-.5,-.4],focus:'driver',sdv:2,startVol:35,duck:true,beep:false,
   hot:false,data:true,mirror:'auto',autoBt:true,
   alert:true,alertV:110,autoNav:true,noVideo:true,cam:true,camLines:true,camMirror:false,
@@ -823,7 +828,7 @@ function row(spec){const d=document.createElement('div');d.className='cd'+(spec.
     const go=e=>{const r=pd.getBoundingClientRect();cfg.bal=[Math.max(-1,Math.min(1,((e.clientX-r.left)/r.width-.5)/.4)),Math.max(-1,Math.min(1,((e.clientY-r.top)/r.height-.5)/.4))].map(v=>Math.round(v*10)/10);cfg.focus='custom';show()};
     pd.addEventListener('pointerdown',e=>{e.stopPropagation();pd.setPointerCapture(e.pointerId);go(e);const mv=ev=>go(ev),up=()=>{pd.removeEventListener('pointermove',mv);pd.removeEventListener('pointerup',up);saveCfg();hostSet('balance',cfg.bal)};pd.addEventListener('pointermove',mv);pd.addEventListener('pointerup',up)});show()}
   else if(spec.type==='st'){const f=spec.f||(v=>v);d.innerHTML=hd+'<div class="stp"><button>−</button><b></b><button>+</button></div></div>';const[m,p2]=d.querySelectorAll('.stp button'),v=d.querySelector('.stp b'),show=()=>v.textContent=f(cfg[spec.k]);
-    const step=k=>{cfg[spec.k]=Math.max(spec.min,Math.min(spec.max,+(cfg[spec.k]+k*spec.step).toFixed(2)));show();saveCfg();hostSet(spec.k,cfg[spec.k])};m.onclick=()=>step(-1);p2.onclick=()=>step(1);show()}
+    const step=k=>{cfg[spec.k]=Math.max(spec.min,Math.min(spec.max,+(cfg[spec.k]+k*spec.step).toFixed(2)));show();saveCfg();hostSet(spec.k,cfg[spec.k]);spec.on&&spec.on()};m.onclick=()=>step(-1);p2.onclick=()=>step(1);show()}
   else if(spec.type==='in'){d.innerHTML=hd+'</div>'+`<input class="inp" type="${spec.it||'text'}" placeholder="${tr(spec.ph||'')}">`;const i=d.querySelector('input');i.value=cfg[spec.k]||'';i.addEventListener('pointerdown',e=>e.stopPropagation());i.onchange=()=>{cfg[spec.k]=i.value;saveCfg()}}
   else if(spec.type==='vis'){d.innerHTML=hd+'</div><div class="vis">'+Array.from({length:28},(_,i)=>`<i style="height:${12+Math.abs(Math.sin(i*1.7)+Math.sin(i*.6))*44}%"></i>`).join('')+'</div>'}
   else if(spec.type==='swc'){const K=[['vup','<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 12h5M18.5 9.5v5"/>',['ווליום +','Vol +']],['vdn','<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 12h5"/>',['ווליום −','Vol −']],['prev','<path d="M18 6l-9 6 9 6zM6 6v12"/>',['אחורה','Previous']],['next','<path d="M6 6l9 6-9 6zM18 6v12"/>',['קדימה','Next']],['call','<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',['מענה','Answer']]];
@@ -842,7 +847,10 @@ function catRows(c){switch(c){
     {type:'tg',k:'fx',t:['קווי כביש מונפשים','Animated road lines'],u:['האפקט מאחורי הרכב','The effect behind the car']},
     {type:'sg',k:'anim',t:['אנימציות','Animations'],o:[['full',['מלאות','Full']],['calm',['רגועות','Calm']],['off',['ללא','Off']]]},
     {type:'sg',k:'saver',t:['שומר מסך בחניה','Parked screensaver'],o:[['clock',['שעון ענק','Big clock']],['car',['רכב מסתובב','Turning car']],['off',['כבוי','Off']]],w:1},
-    {type:'st',k:'saverMin',t:['שומר מסך אחרי','Screensaver after'],min:1,max:30,step:1,f:v=>v+tr([' דק׳',' min'])}]};
+    {type:'st',k:'saverMin',t:['שומר מסך אחרי','Screensaver after'],min:1,max:30,step:1,f:v=>v+tr([' דק׳',' min'])},
+    {type:'rs',k:'zoom',t:['גודל המסך','Screen size'],u:['אם התצוגה חתוכה או קטנה מדי','If the display is cut off or too small'],min:70,max:115,on:()=>{saveCfg();fit()},w:1},
+    {type:'st',k:'ox',t:['הזזה לצדדים','Move sideways'],min:-200,max:200,step:10,f:v=>v,w:1,on:()=>fit()},
+    {type:'st',k:'oy',t:['הזזה למעלה ולמטה','Move up or down'],min:-200,max:200,step:10,f:v=>v,w:1,on:()=>fit()}]};
   case 'snd':return{m:[{type:'rs',k:'vol',t:['עוצמת מדיה','Media volume'],min:0,max:100},{type:'rs',k:'navvol',t:['עוצמת ניווט','Navigation'],min:0,max:100},
     {type:'vis',t:['מנגן עכשיו','Now playing'],u:['שיר לדוגמה · אמן לדוגמה','Sample song · Sample artist'],w:1},
     {type:'sg',k:'eqp',t:['סגנון צליל','Sound preset'],w:1,o:[['flat',['טבעי','Flat']],['bass',['בס','Bass']],['rock',['רוק','Rock']],['pop',['פופ','Pop']],['vocal',['קולות','Vocal']],['club',['מועדון','Club']]],set:v=>{cfg.eqp=v;cfg.eq=EQP[v].slice();saveCfg();hostSet('eq',cfg.eq);buildSet()}},
@@ -896,7 +904,7 @@ function catRows(c){switch(c){
     {type:'tg',k:'guest',t:['מצב אורח','Guest mode'],u:['נהג אחר, בלי הנתונים שלך','Another driver, none of your data']},
     {type:'bt',t:['ניקוי היסטוריה','Clear history'],u:['יעדים אחרונים ושירים','Recent places and songs'],b:['נקה','Clear'],act:()=>toast(tr(['ההיסטוריה נוקתה','History cleared']))}],a:[]};
   case 'sys':return{m:[{type:'tg',k:'upd',t:['עדכונים אוטומטיים','Automatic updates'],u:['העיצוב מתעדכן לבד בכל הדלקה','Design updates itself on start']},
-    {type:'bt',t:['בדיקת המכשיר','Unit check'],u:['בודק מה המכשיר מאפשר: אנשי קשר, רדיו, נתוני רכב','What the unit allows: contacts, radio, car data'],b:['בדוק','Check'],w:1,act:()=>{if(!host||!host.diag){toast(tr(['זמין במכשיר ברכב','Available on the car unit']));return}DIAG=host.diag();buildSet()}},
+    {type:'bt',t:['בדיקת המכשיר','Unit check'],u:['בודק מה המכשיר מאפשר: אנשי קשר, רדיו, נתוני רכב','What the unit allows: contacts, radio, car data'],b:['בדוק','Check'],w:1,act:()=>{if(!host||!host.diag){toast(tr(['זמין במכשיר ברכב','Available on the car unit']));return}DIAG=host.diag();DIAG.unshift({name:'מסך',ok:true,info:`${(window.SCREEN||[innerWidth,innerHeight]).join('×')} · יחס ${devicePixelRatio} · קנה מידה ${K.toFixed(2)}`});buildSet()}},
     ...(DIAG?[{type:'kv',w:1,t:['תוצאות הבדיקה','Check results'],rows:DIAG.map(d=>[d.name,(d.ok?'✓ ':'✗ ')+d.info])}]:[]),
     {type:'bt',t:['בדיקת עדכונים','Check for updates'],b:['בדוק עכשיו','Check now'],act:()=>host&&host.update?host.update():toast(tr(['הגרסה עדכנית','You\'re up to date']))},
     {type:'kv',t:['אחסון','Storage'],rows:[[['פנוי','Free'],'21.4 / 32 GB'],[['זיכרון','RAM'],'1.6 / 4 GB']]},

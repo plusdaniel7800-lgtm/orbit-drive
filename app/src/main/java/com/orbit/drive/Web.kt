@@ -42,6 +42,8 @@ object Web {
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
             textZoom = 100
+            useWideViewPort = true
+            loadWithOverviewMode = true
             allowFileAccess = false
             cacheMode = WebSettings.LOAD_NO_CACHE
         }
