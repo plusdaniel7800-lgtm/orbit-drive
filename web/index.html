@@ -1149,7 +1149,7 @@ function appIcon(a){if(a.icon)return`<img src="${a.icon}" alt="">`;if(a.g)return
 function launch(a){if(host&&host.launch)host.launch(a.id);else openExt(a.id,a.name)}
 function buildAll(){const p=$('scrp'),L=lang==='he';const dl=DEV.filter(a=>!a.system).sort((a,b)=>a.name.localeCompare(b.name)),sys=DEV.filter(a=>a.system).sort((a,b)=>a.name.localeCompare(b.name));
   const sec=(t,arr,ours)=>arr.length?`<div class="as">${tr(t)}<span>${arr.length}</span></div>`+arr.map((a,i)=>ours?`<button data-o="${a[3]}" class="mine"><div class="ic">${svg(a[0])}</div><span>${L?a[1]:a[2]}</span></button>`:`<button data-a="${DEV.indexOf(a)}"><div class="ic">${appIcon(a)}</div><span>${a.name}</span>${a.system?'':'<em>'+tr(['הורדת','Yours'])+'</em>'}</button>`).join(''):'';
-  p.innerHTML=hdr(['כל האפליקציות','All apps'])+`<div class="af" style="${L?'left':'right'}:60px">${[['all',['הכול','All']],['dl',['שהורדתי','Downloaded']],['sys',['של המכשיר','Built-in']]].map(([k,l])=>`<button data-f="${k}" aria-pressed="${k===aflt}">${tr(l)}</button>`).join('')}</div>
+  p.innerHTML=hdr(['כל האפליקציות','All apps'])+`<div class="af" style="${L?'left:60px':'right:200px'}">${[['all',['הכול','All']],['dl',['שהורדתי','Downloaded']],['sys',['של המכשיר','Built-in']]].map(([k,l])=>`<button data-f="${k}" aria-pressed="${k===aflt}">${tr(l)}</button>`).join('')}</div>
    <div class="ag" style="direction:${L?'rtl':'ltr'}">${aflt==='all'?sec(['המערכת שלנו','Orbit'],OURS,1):''}${aflt!=='sys'?sec(['אפליקציות שהורדת','Apps you installed'],dl):''}${aflt!=='dl'?sec(['הגיעו עם המכשיר','Came with the unit'],sys):''}</div>
    `;
   p.querySelectorAll('.af button').forEach(b=>b.onclick=()=>{aflt=b.dataset.f;buildAll()});
