@@ -21,10 +21,6 @@ import android.service.notification.StatusBarNotification
 import android.app.Notification
 import android.media.session.MediaSession
 import android.media.browse.MediaBrowser
-import android.content.ComponentName
-import android.media.AudioManager
-import android.os.Handler
-import android.os.Looper
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
