@@ -1,10 +1,9 @@
-# Builds the Android app and publishes it, with the design, to GitHub Pages.
-# Every push to main: new design for the car (it updates itself), and a fresh APK.
+# Builds the Android app, tests it, and (from main only) publishes it, with the design, to GitHub Pages.
+# Any other branch: build and tests only, nothing reaches the car.
 name: Build Orbit Drive
 
 on:
   push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -13,15 +12,12 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: build-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -41,20 +37,21 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      # One fixed key, kept in the repository's secrets, so every new version installs over the last one.
+      # Without it the build stops: a new random key would force deleting the app on the unit again.
       - name: Signing key
         env:
           KS: ${{ secrets.KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: |
-          mkdir -p keystore
-          PASS="${KS_PASS:-android}"
-          if [ -n "$KS" ]; then
-            echo "$KS" | base64 -d > keystore/orbit.jks
-          else
-            keytool -genkeypair -keystore keystore/orbit.jks -alias orbit -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=Orbit Drive"
+          if [ -z "$KS" ] || [ -z "$KS_PASS" ]; then
+            echo "::error::KEYSTORE_B64 / KEYSTORE_PASS secret missing: add them under Settings > Secrets and variables > Actions"
+            exit 1
           fi
+          mkdir -p keystore
+          echo "$KS" | base64 -d > keystore/orbit.jks
           echo "KEYSTORE_PATH=$PWD/keystore/orbit.jks" >> $GITHUB_ENV
-          echo "KEYSTORE_PASS=$PASS" >> $GITHUB_ENV
+          echo "KEYSTORE_PASS=$KS_PASS" >> $GITHUB_ENV
 
       - name: Put the latest design inside the app
         run: |
@@ -66,10 +63,21 @@ jobs:
         run: |
           node -e "const s=require('fs').readFileSync('web/index.html','utf8');const m=[...s.matchAll(/<script>([\s\S]*?)<\/script>/g)];if(!m.length)throw Error('no script');for(const x of m)new Function(x[1]);console.log('ok',m.length)"
 
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          gradle testReleaseUnitTest --no-daemon 2>&1 | tee test.log || { grep -E "FAILED|Expected|expected|^e: |What went wrong" -A3 test.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done; exit 1; }
+
       - name: Build the APK
         run: |
           set -o pipefail
           gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log || { grep -E "^e: |error:|What went wrong" -A3 build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done; exit 1; }
+
+      - name: Signer of the APK
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee signer.txt
+          echo "### APK signer" >> $GITHUB_STEP_SUMMARY; grep SHA-256 signer.txt >> $GITHUB_STEP_SUMMARY
 
       - name: Prepare the site
         run: |
@@ -85,10 +93,25 @@ jobs:
           name: orbit-drive-apk
           path: site/orbit-drive.apk
 
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@v5
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
+  # only main reaches the car
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy1.outputs.page_url }}
+    steps:
       - id: deploy1
         continue-on-error: true
         uses: actions/deploy-pages@v4
