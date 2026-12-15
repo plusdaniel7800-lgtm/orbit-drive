@@ -355,7 +355,7 @@ canvas{display:block}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important;transition-delay:0s!important}}
 .still *{transition:none!important}
 #drv,#lg,#re{display:none!important}
-</style>
+#ui.chase #g0,#ui.chase #g1{opacity:.3;transition:opacity .9s}#ui #g0,#ui #g1{transition:opacity .9s}</style>
 </head>
 <body>
 <div id="ui" class="off s1 r">
@@ -492,6 +492,18 @@ void main(){ vec3 N=normalize(n), V=normalize(eye-w); if(dot(N,V)<0.) N=-N; vec3
   const puff = prog(`in vec2 P; uniform mat4 VP; uniform vec2 yaw, size; uniform vec3 at; out vec2 q; void main(){ q=P; vec3 w=vec3(at.x*yaw.x+at.z*yaw.y, at.y, -at.x*yaw.y+at.z*yaw.x); vec4 c=VP*vec4(w,1.); c.xy+=P*size*c.w; gl_Position=c; }`, `in vec2 q; uniform float a, seed; out vec4 C;
 float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
 void main(){ float d=length(q), m=smoothstep(1.,.15,d+.45*(ns(q*2.6+seed)-.5)+.2*(ns(q*6.+seed*2.)-.5)); C=vec4(vec3(.80,.82,.86),1.)*m*a; }`);
+  /* exhaust fire: hot core at the pipe, orange tongue, red edge */
+  const flame = prog(`in vec2 P; uniform mat4 VP; uniform vec2 yaw, size; uniform vec3 at; out vec2 q; void main(){ q=P; vec3 w=vec3(at.x*yaw.x+at.z*yaw.y, at.y, -at.x*yaw.y+at.z*yaw.x); vec4 c=VP*vec4(w,1.); c.xy+=P*size*c.w; c.z-=.01*c.w; gl_Position=c; }`, `in vec2 q; uniform float a, seed, heat; out vec4 C;
+float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float ns(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+void main(){ float d=length(q), m=smoothstep(1.,.1,d+.5*(ns(q*3.+seed)-.5)+.25*(ns(q*7.-seed)-.5)); vec3 c=mix(vec3(.9,.10,.02),vec3(1.,.55,.12),heat)+vec3(.55,.6,1.)*pow(heat,4.)*smoothstep(.5,0.,d); C=vec4(c*m*m*a,0.); }`);
+  /* the road under the car, for the chase view */
+  const road = prog(`in vec2 P; uniform mat4 VP; uniform vec2 yaw; out vec2 q; void main(){ q=P*vec2(1700.,700.); gl_Position=VP*vec4(q.x*yaw.x+q.y*yaw.y, -.3, -q.x*yaw.y+q.y*yaw.x, 1.); }`, `in vec2 q; uniform float roll, k; uniform vec2 res; uniform vec3 acc; out vec4 C;
+void main(){ vec2 s=gl_FragCoord.xy/res; float edge=smoothstep(0.,.18,s.x)*smoothstep(1.,.82,s.x)*smoothstep(0.,.10,s.y)*smoothstep(1.,.55,s.y);
+  float fade=exp(-pow(q.x/1100.,2.))*smoothstep(700.,420.,abs(q.y)), x=q.x+roll;
+  float dash=step(fract(x/320.),.5)*(1.-smoothstep(4.,7.,abs(abs(q.y)-215.))), side=1.-smoothstep(5.,8.,abs(abs(q.y)-440.));
+  float grain=fract(sin(dot(floor(q*.5),vec2(12.9898,78.233)))*43758.5);
+  vec3 c=vec3(.035,.037,.042)*(.85+.3*grain)+vec3(.85,.87,.9)*.55*(dash+side)+acc*.10*exp(-pow(q.y/150.,2.));
+  float a=k*fade*edge*.92; C=vec4(c*a,a); }`);
   const solid = cyl => { const v = [], A = 22, R = cyl ? 1 : 14, pt = (i, j) => { const a = i / A * 6.28319; if (cyl) return [Math.cos(a), j * 2 - 1, Math.sin(a)]; const b = (j / R - .5) * Math.PI; return [Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)]; };
     for (let j = 0; j < R; j++) for (let i = 0; i < A; i++) v.push(...pt(i, j), ...pt(i + 1, j), ...pt(i + 1, j + 1), ...pt(i, j), ...pt(i + 1, j + 1), ...pt(i, j + 1)); const o = gl.createVertexArray(); gl.bindVertexArray(o); buf(gl.ARRAY_BUFFER, new Float32Array(v)); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); return { o, n: v.length / 3 }; };
   const ball = solid(false), tube = solid(true), add3 = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), sub3 = (a, b) => a.map((v, i) => v - b[i]), len = a => Math.hypot(...a), nrm = a => a.map(v => v / (len(a) || 1)), crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), sm = (a, b, t) => { t = Math.max(0, Math.min(1, (t - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -565,7 +577,7 @@ void main(){ vec3 V=normalize(eye-w), N=normalize(n); vec3 alb=vec3(.02); float 
     const p = (at, r, a, seed) => { a *= C.out; if (a < .004) return; gl.uniform3fv(u.at, at); gl.uniform2f(u.size, r * f / C.dist, r * f / C.dist * W / H); gl.uniform1f(u.a, a); gl.uniform1f(u.seed, seed); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     for (let i = 0; i < 9; i++) { const a = ((q.t * .42 + i / 9) % 1), k = Math.sin(q.t * 1.1 + a * 7) * 2.4 * a; p([q.tip[0] + k + 3 * a, q.tip[1] + 1 + a * 30, q.tip[2] + 2 * a], 1.2 + 4.2 * a, .26 * (1 - a) * Math.min(1, a * 8), i * 3.7); }
     if (q.blow > 0) for (let i = 0; i < 16; i++) { const a = (q.blow - i * .085) / 2.6; if (a <= 0 || a >= 1) continue; const s = 34 * (1 - Math.pow(1 - a, 2.2)), j = Math.sin(i * 12.9) * 4 * a; p([q.mouth[0] + q.Z[0] * s + j, q.mouth[1] + q.Z[1] * s + 15 * a * a + Math.cos(i * 7.1) * 2.5 * a, q.mouth[2] + q.Z[2] * s], 1.6 + 11 * a, .34 * (1 - a) * Math.min(1, a * 10), i * 5.3); }
-  }  const C = { open: 0, out: 1, t: 0, gl, yaw: -.6, spin: 0, head: 1, tail: 1, acc: [1, .05, .08], pitch: .16, dist: 1500, aim: 62, span: 560, ready: Promise.all([mesh, manReady, ...tex]) };
+  }  const C = { fire: 0, ft: 0, road: 0, roll: 0, open: 0, out: 1, t: 0, gl, yaw: -.6, spin: 0, head: 1, tail: 1, acc: [1, .05, .08], pitch: .16, dist: 1500, aim: 62, span: 560, ready: Promise.all([mesh, manReady, ...tex]) };
   C.draw = () => {
     if (!loaded) return;
     const W = cv.width, H = cv.height, D = C.dist, e = [0, C.aim + D * Math.sin(C.pitch), D * Math.cos(C.pitch)], f = 2 * D / C.span, n = D - 500, far = D + 600;
@@ -574,7 +586,7 @@ void main(){ vec3 V=normalize(eye-w), N=normalize(n); vec3 alb=vec3(.02); float 
     gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const lin = C.acc.map(v => v * v);
     const use = p => { gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.VP, false, VP); gl.uniform2fv(p.u.yaw, y); };
-    gl.disable(gl.DEPTH_TEST); use(shadow); gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.DEPTH_TEST); if (C.road > .01) { use(road); gl.uniform1f(road.u.roll, C.roll); gl.uniform1f(road.u.k, C.road); gl.uniform2f(road.u.res, W, H); gl.uniform3fv(road.u.acc, lin); gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } use(shadow); gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.DEPTH_TEST); use(body); const u = body.u; gl.uniform1f(u.spin, C.spin); gl.uniform1f(u.open, C.open); gl.uniform3fv(u.eye, e); gl.uniform3fv(u.acc, lin); gl.uniform1f(u.head, C.head); gl.uniform1f(u.tail, C.tail); gl.uniform1i(u.ao, 0); gl.uniform1i(u.lamp, 1); gl.uniform1i(u.tyre, 2);
     gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, CARDATA.o, gl.UNSIGNED_INT, 0); const who = C.open > .01 ? person(C.t, e, lin) : null; gl.useProgram(body.p); gl.bindVertexArray(vao); gl.depthMask(false); gl.drawElements(gl.TRIANGLES, CARDATA.ni - CARDATA.o, gl.UNSIGNED_INT, CARDATA.o * 4);
     use(flare); gl.bindVertexArray(quad); gl.blendFunc(gl.ONE, gl.ONE);
@@ -582,10 +594,20 @@ void main(){ vec3 V=normalize(eye-w), N=normalize(n); vec3 alb=vec3(.02); float 
     const g = 2.6 + (C.gy || 0);
     for (const sd of [1, -1]) { spot(-197, 73.6 - g, sd * 55, -.86, sd * .5, 40, [.86, .94, 1], C.head * .5); spot(-184, 73 - g, sd * 66, -.75, sd * .66, 26, [.86, .94, 1], C.head * .34); spot(-203, 49.6 - g, sd * 64, -.86, sd * .5, 20, [.86, .94, 1], C.head * .35);
       spot(203, 95 - g, sd * 66, .62, sd * .78, 32, [1, .08, .06], C.tail * .55); spot(213, 98 - g, sd * 45, .95, sd * .3, 26, [1, .08, .06], C.tail * .4); }
+    if (C.fire > .01) { const fy = C.ft; for (const sd of [1, -1]) { const tip = [221, 38.2, sd * 51.3], fl = (.55 + .45 * C.fire) * (1 + .18 * Math.sin(fy * 37 + sd) * Math.sin(fy * 23)); spot(tip[0], tip[1], tip[2], 1, 0, 30 + 26 * C.fire, [1, .42, .12], .9 * C.fire);
+        use(flame); gl.bindVertexArray(quad); for (let i = 0; i < 14; i++) { const a = ((fy * 2.6 + i / 14 + (sd > 0 ? 0 : .5)) % 1), L = 150 * fl, j = Math.sin(i * 7.3 + fy * 19) * 3 * a;
+          gl.uniform3f(flame.u.at, tip[0] + 2 + a * L, tip[1] + j + a * a * 9, tip[2] + Math.cos(i * 5.1 + fy * 17) * 4 * a); const r = (7 + 22 * Math.sin(Math.min(1, a * 1.25) * 3.1416)) * fl; gl.uniform2f(flame.u.size, r * f / D, r * f / D * W / H); gl.uniform1f(flame.u.a, C.fire * (1 - a) * Math.min(1, a * 12) * 1.25); gl.uniform1f(flame.u.heat, 1 - a); gl.uniform1f(flame.u.seed, i * 3.3 + fy * 2); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+        use(flare); gl.bindVertexArray(quad); } }
     if (who) { gl.uniform3f(flare.u.at, ...who.tip); const r = 2.6 + 1.8 * who.drag; gl.uniform2f(flare.u.size, r * f / D, r * f / D * W / H); gl.uniform4f(flare.u.col, 1, .35, .08, .38 + .25 * who.drag); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); smoke(who, W, H, f); } };
   /* which pane of glass is under a point (x, y as 0..1 of the canvas)? */
   const PANES = [[[0, 0, 1], [[-76, 93, 72], [-40, 136, 62], [50, 139, 60], [104, 118, 66], [116, 100, 72]]], [[0, 0, -1], [[-76, 93, -72], [-40, 136, -62], [50, 139, -60], [104, 118, -66], [116, 100, -72]]], [[-.6, .8, 0], [[-124, 96, -62], [-124, 96, 62], [-40, 137, 54], [-40, 137, -54]]]];
   C.glassAt = (x, y) => { if (!C.VP) return false; const c = Math.cos(C.yaw), s = Math.sin(C.yaw); return PANES.some(([n, q]) => { if (-n[0] * s + n[2] * c + n[1] * .16 < .12) return false; const p = q.map(([a, b, d]) => { const w = [a * c + d * s, b, -a * s + d * c, 1], r = [0, 1, 3].map(i => w.reduce((t, v, j) => t + v * C.VP[j * 4 + i], 0)); return [r[0] / r[2] * .5 + .5, .5 - r[1] / r[2] * .5]; }); let k = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) k = !k; return k; }); };
+  /* is a point (0..1 of the canvas) on a box of the car, seen from the side it faces? */
+  C.boxAt = (x, y, lo, hi, nx, nz) => { if (!C.VP) return false; const c = Math.cos(C.yaw), s = Math.sin(C.yaw); if (-nx * s + nz * c < -.25) return false; let a = 9, b = -9, d = 9, e = -9;
+    for (let i = 0; i < 8; i++) { const P = [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]], w = [P[0] * c + P[2] * s, P[1], -P[0] * s + P[2] * c, 1], r = [0, 1, 3].map(k => w.reduce((t, v, j) => t + v * C.VP[j * 4 + k], 0)), u = r[0] / r[2] * .5 + .5, v = .5 - r[1] / r[2] * .5; a = Math.min(a, u); b = Math.max(b, u); d = Math.min(d, v); e = Math.max(e, v); }
+    const pad = .035; return x > a - pad && x < b + pad && y > d - pad && y < e + pad; };
+  C.mirrorAt = (x, y) => C.boxAt(x, y, [-80, 84, 80], [-30, 112, 100], 0, 1);
+  C.exhaustAt = (x, y) => C.boxAt(x, y, [205, 28, -66], [228, 48, 66], 1, 0);
   C.size = (w, h) => { w = Math.round(w); h = Math.round(h); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } };
   return C;
 }
@@ -673,6 +695,9 @@ if(V){V.ready.then(()=>{sig=''});V.yaw=REST;V.pitch=S===2?.13:.16;V.span=S===3?5
 const flick=a=>a<.11?a*8:a<.18?.1:a<.31?1:a<.38?.4:1;
 /* easter egg: tap a window -> zoom in, window rolls down, the driver is in there */
 let egg=false,eo=0,eggAt=0,eggYaw=0;
+/* easter egg 2: tap the exhausts for fire; over 115 km/h the view goes behind the car, flames out of the back */
+let fireAt=-9,chase=0,chaseOn=false,BASE=null;
+let AC=null;function pop(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const now=AC.currentTime;[0,.32,.55,.9].forEach((d,i)=>{const n=AC.createBuffer(1,AC.sampleRate*.18,AC.sampleRate),b=n.getChannelData(0);for(let j=0;j<b.length;j++)b[j]=(Math.random()*2-1)*Math.pow(1-j/b.length,3);const src=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();src.buffer=n;f.type='lowpass';f.frequency.value=900-i*120;g.gain.value=.55-i*.08;src.connect(f).connect(g).connect(AC.destination);src.start(now+d)})}catch(e){}}
 function openEgg(){egg=true;if(eo===0)V.t=0;eggAt=performance.now()/1000;eggYaw=V.yaw=REST+mod(V.yaw-REST+Math.PI,TAU)-Math.PI;yv=0;ui.classList.add('egg')}
 function closeEgg(){egg=false;eggYaw=REST;ui.classList.remove('egg')}
 ui.addEventListener('click',e=>{if(!egg)return;e.stopPropagation();if(performance.now()/1000-eggAt>.8)closeEgg()},true);
@@ -681,9 +706,13 @@ function car(t,dt){if(!V)return;const b=t-bootAt,w=t-winkAt;
   else if(egg||eo>0){}
   else if(!hold){V.yaw+=yv*dt;yv*=Math.pow(.04,dt);if(t-idle>6){const d=mod(V.yaw-REST+Math.PI,TAU)-Math.PI;V.yaw=REST+d*Math.pow(.18,dt);yv=0}}
   V.head=V.tail=b<1?flick(b):w<.9?(Math.floor(w/.18)%2?.05:1.25):1;if(drive)V.tail*=.55;V.spin=mod(V.spin+dt*Math.min(15,speed*.5+(b<1.7&&(S===3||R)?15*(1-b/1.7):0)),TAU);if(R)V.aim=66+Math.min(1,speed/60)*.5*Math.sin(t*8.3)*Math.sin(t*3.1);V.acc=A.map(v=>v/255);
+  if(!BASE)BASE={pitch:V.pitch,span:V.span,aim:V.aim};
+  chaseOn=!egg&&eo===0&&(speed>115||(chaseOn&&speed>108));chase=Math.max(0,Math.min(1,chase+dt/(chaseOn?1.6:-1.3)));ui.classList.toggle('chase',chase>.4);
+  {const f=t-fireAt,burst=f>=0&&f<2.2?Math.max(...[0,.32,.55,.9].map(d=>f>=d?Math.exp(-(f-d)*4.5):0))*(1-Math.max(0,f-1.6)/.6):0;V.fire=Math.max(burst,chaseOn?.6+.4*Math.pow(Math.abs(Math.sin(t*2.7)*Math.sin(t*4.1)),3):chase*.6);V.ft=t}
+  if(chase>0){const k=chase*chase*(3-2*chase),tg=-Math.PI/2+.24+.04*Math.sin(t*.5),d=mod(tg-V.yaw+Math.PI,TAU)-Math.PI;V.yaw+=d*Math.min(1,dt*2.2*k+k*k*.02);yv=0;V.pitch=lerp(BASE.pitch,.205,k);V.span=lerp(BASE.span,455,k);V.aim=lerp(BASE.aim,58,k)+k*.6*Math.sin(t*13)*Math.sin(t*7.7);V.road=k;V.roll=(V.roll+dt*Math.max(speed,60)*9)%3200}else V.road=0;
   if(egg&&(speed>3||V.t>22))closeEgg();
   if(egg||eo>0){eo=Math.max(0,Math.min(1,eo+dt/(egg?2.9:-2.2)));const s=(a,b)=>{const k=Math.max(0,Math.min(1,(eo-a)/(b-a)));return k*k*(3-2*k)},k=s(0,.5);V.yaw=lerp(eggYaw,.3,k);V.span=lerp(515,168,k);V.aim=lerp(66,107,k);V.pitch=lerp(.16,.10,k);V.sx=-12*k;V.open=s(.36,.76);V.out=s(.76,1);if(eo>.9)V.t+=dt}
-  if(cur&&P.classList.contains('in')&&t-enterAt>.8)return;const z=LITE?(eo>0?1.25:1):Math.min(2,(still?1:Math.max(1,K*(devicePixelRatio||1)))*(eo>0?1.5:1)),g=[V.yaw.toFixed(4),LITE?(b<1.7?Math.floor(t*15):'p'):V.spin.toFixed(2),V.head,V.tail,ring,z,eo,eo&&V.t].join();if(g===sig)return;sig=g;
+  if(cur&&P.classList.contains('in')&&t-enterAt>.8)return;const z=LITE?(eo>0?1.25:1):Math.min(2,(still?1:Math.max(1,K*(devicePixelRatio||1)))*(eo>0?1.5:1)),g=[(V.fire>.01||chase>0)?Math.floor(t*(LITE?18:30)):'',V.yaw.toFixed(4),LITE?(b<1.7?Math.floor(t*15):'p'):V.spin.toFixed(2),V.head,V.tail,ring,z,eo,eo&&V.t].join();if(g===sig)return;sig=g;
   V.size($('car').offsetWidth*1.18*z,$('car').offsetHeight*1.6*z);V.draw()}
 let enterAt=0;
 /* ---------- motion ---------- */
@@ -1180,7 +1209,7 @@ function enter(o){if(cur||ui.classList.contains('off'))return;if(o.k==='nav'||o.
   ui.classList.add('zoom');P.classList.add('in');P.style.clipPath=open(o);H.style.transform='none';setTimeout(()=>{if(cur!==o)return;$('back').focus({preventScroll:true});if(host&&host.open&&!['set','mus','tel','rad','app'].includes(o.k))host.open(o.k)},640)}
 function leave(){if(!cur)return;const o=cur;burst(o.X,o.Y,true);P.classList.remove('in');setTimeout(()=>P.classList.remove('set','mus','scr'),640);P.style.clipPath=shut(o);H.style.transform=from(o);ui.classList.remove('zoom');setTimeout(()=>{cur=null},640)}
 window.leaveApp=leave;$('back').onclick=leave;addEventListener('keydown',e=>{if(e.key==='Escape')leave()});
-$('cv').onclick=()=>{if(moved>.06||ui.classList.contains('off'))return;const r=$('cv').getBoundingClientRect();if(R&&V&&eo===0&&speed<3&&V.glassAt((event.clientX-r.left)/r.width,(event.clientY-r.top)/r.height))return openEgg();winkAt=performance.now()/1000;boost=2};
+$('cv').onclick=()=>{if(moved>.06||ui.classList.contains('off'))return;const r=$('cv').getBoundingClientRect();const fx=(event.clientX-r.left)/r.width,fy=(event.clientY-r.top)/r.height;if(V&&eo===0&&V.exhaustAt(fx,fy)){fireAt=performance.now()/1000;pop();return}if(R&&V&&eo===0&&speed<3&&V.mirrorAt(fx,fy))return openEgg();winkAt=performance.now()/1000;boost=2};
 if(still){ui.classList.add('still');ui.classList.remove('off');if((S!==1||R)&&!Q.has('park')){drive=true;speed=88;dist=900;ui.classList.add('drive')}if(Q.has('egg')){drive=false;speed=0;ui.classList.remove('drive');ui.classList.add('egg');egg=true;eo=1;eggAt=0;eggYaw=REST;V.t=+Q.get('egg')}last=966;V.ready.then(()=>{sig='';frame(1000)})}
 applyLang();if(!still)ignition();
 </script>
