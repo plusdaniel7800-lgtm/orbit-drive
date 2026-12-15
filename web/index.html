@@ -355,7 +355,7 @@ canvas{display:block}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important;transition-delay:0s!important}}
 .still *{transition:none!important}
 #drv,#lg,#re{display:none!important}
-#ui.chase #g0,#ui.chase #g1{opacity:.3;transition:opacity .9s}#ui #g0,#ui #g1{transition:opacity .9s}</style>
+#ui.chase #g0,#ui.chase #g1{opacity:.3;transition:opacity .9s}#ui #g0,#ui #g1{transition:opacity .9s}#demofast{position:absolute;left:22px;top:14px;z-index:40;font:600 15px system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:7px 16px;backdrop-filter:blur(8px)}#demofast.on{background:rgba(var(--acc,255,42,64),.35);border-color:rgba(255,80,80,.8)}#ui.off #demofast,#ui.egg #demofast{display:none}</style>
 </head>
 <body>
 <div id="ui" class="off s1 r">
@@ -677,6 +677,10 @@ $('pl').onclick=()=>{play=!play;if(host&&host.media)host.media(play?'play':'paus
 const live={kmh:0,at:0,src:''},demo=Q.has('demo');
 function setDrive(on){if(on===drive)return;drive=on;if(!on&&window.tripEnd)tripEnd();$('drv').setAttribute('aria-pressed',on);ui.classList.toggle('drive',on);if(on)boost=Math.max(boost,1.2)}
 window.setPos=(a,b)=>{live.lat=a;live.lon=b};window.setSpeed=k=>{live.kmh=Math.max(0,+k||0);live.at=performance.now();live.src='host'};
+/* demo only (not on the car unit): a button that pretends to drive at 130 km/h */
+if(!host)addEventListener('load',()=>{const b=document.createElement('button');b.id='demofast';b.type='button';let on=false,iv=0;const lab=()=>{b.textContent=on?(lang==='he'?'עצור הדגמה':'Stop demo'):(lang==='he'?'הדגמה: נסיעה 130 קמ״ש':'Demo: drive 130 km/h')};lab();
+  b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',e=>{e.stopPropagation();on=!on;b.classList.toggle('on',on);lab();clearInterval(iv);if(on){const t0=performance.now();iv=setInterval(()=>{const t=(performance.now()-t0)/1000;setSpeed(Math.min(132+6*Math.sin(t*.7),t*45))},250)}else{let v=live.kmh;iv=setInterval(()=>{v=Math.max(0,v-18);setSpeed(v);if(!v){clearInterval(iv);live.src=''}},250)}});
+  $('ui').appendChild(b)});
 /* GPS: the chip's own Doppler speed (coords.speed) is the most accurate source; positions are only a fallback */
 if(!host&&!demo&&!still&&navigator.geolocation){let prev=null,fb=0;try{navigator.geolocation.watchPosition(p=>{if(live.src==='host')return;const c=p.coords;let k=null;
   if(c.speed!=null&&!isNaN(c.speed)&&c.speed>=0)k=c.speed*3.6;
@@ -709,7 +713,7 @@ function car(t,dt){if(!V)return;const b=t-bootAt,w=t-winkAt;
   if(!BASE)BASE={pitch:V.pitch,span:V.span,aim:V.aim};
   chaseOn=!egg&&eo===0&&(speed>115||(chaseOn&&speed>108));chase=Math.max(0,Math.min(1,chase+dt/(chaseOn?1.6:-1.3)));ui.classList.toggle('chase',chase>.4);
   {const f=t-fireAt,burst=f>=0&&f<2.2?Math.max(...[0,.32,.55,.9].map(d=>f>=d?Math.exp(-(f-d)*4.5):0))*(1-Math.max(0,f-1.6)/.6):0;V.fire=Math.max(burst,chaseOn?.6+.4*Math.pow(Math.abs(Math.sin(t*2.7)*Math.sin(t*4.1)),3):chase*.6);V.ft=t}
-  if(chase>0){const k=chase*chase*(3-2*chase),tg=-Math.PI/2+.24+.04*Math.sin(t*.5),d=mod(tg-V.yaw+Math.PI,TAU)-Math.PI;V.yaw+=d*Math.min(1,dt*2.2*k+k*k*.02);yv=0;V.pitch=lerp(BASE.pitch,.205,k);V.span=lerp(BASE.span,455,k);V.aim=lerp(BASE.aim,58,k)+k*.6*Math.sin(t*13)*Math.sin(t*7.7);V.road=k;V.roll=(V.roll+dt*Math.max(speed,60)*9)%3200}else V.road=0;
+  if(chase>0){const k=chase*chase*(3-2*chase),tg=-Math.PI/2+.24+.04*Math.sin(t*.5),d=mod(tg-V.yaw+Math.PI,TAU)-Math.PI;V.yaw+=d*Math.min(1,dt*(1.6+3*k));yv=0;V.pitch=lerp(BASE.pitch,.205,k);V.span=lerp(BASE.span,455,k);V.aim=lerp(BASE.aim,58,k)+k*.6*Math.sin(t*13)*Math.sin(t*7.7);V.road=k;V.roll=(V.roll+dt*Math.max(speed,60)*9)%3200}else V.road=0;
   if(egg&&(speed>3||V.t>22))closeEgg();
   if(egg||eo>0){eo=Math.max(0,Math.min(1,eo+dt/(egg?2.9:-2.2)));const s=(a,b)=>{const k=Math.max(0,Math.min(1,(eo-a)/(b-a)));return k*k*(3-2*k)},k=s(0,.5);V.yaw=lerp(eggYaw,.3,k);V.span=lerp(515,168,k);V.aim=lerp(66,107,k);V.pitch=lerp(.16,.10,k);V.sx=-12*k;V.open=s(.36,.76);V.out=s(.76,1);if(eo>.9)V.t+=dt}
   if(cur&&P.classList.contains('in')&&t-enterAt>.8)return;const z=LITE?(eo>0?1.25:1):Math.min(2,(still?1:Math.max(1,K*(devicePixelRatio||1)))*(eo>0?1.5:1)),g=[(V.fire>.01||chase>0)?Math.floor(t*(LITE?18:30)):'',V.yaw.toFixed(4),LITE?(b<1.7?Math.floor(t*15):'p'):V.spin.toFixed(2),V.head,V.tail,ring,z,eo,eo&&V.t].join();if(g===sig)return;sig=g;
