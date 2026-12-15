@@ -47,6 +47,11 @@ object Diag {
         val media = Errors.seenList(ctx, "mediaSeen")
         add("מקורות מוזיקה שזוהו", media.isNotEmpty(), if (media.isEmpty()) "עוד לא זוהה נגן. הפעל שיר ובדוק שוב" else media.joinToString(", "))
 
+        val nseen = Errors.seenList(ctx, "notifSeen")
+        if (nseen.isNotEmpty()) add("התראות בזמן נגינה", true, nseen.take(12).joinToString(" | "))
+        val audioPk = ctx.packageManager.getInstalledPackages(0).map { it.packageName }.filter { n -> listOf("music", "bt", "bluetooth", "audio", "media", "a2dp").any { n.lowercase().contains(it) } }
+        add("אפליקציות שמע ובלוטות'", true, audioPk.joinToString(", ").ifEmpty { "—" })
+
         val barAt = Prefs.get(ctx).getLong("barShownAt", 0L)
         add("הפס הופיע לאחרונה", barAt > 0, if (barAt == 0L) "עוד לא" else android.text.format.DateFormat.format("HH:mm dd/MM", barAt).toString())
 
