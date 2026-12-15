@@ -132,13 +132,9 @@ object CarData {
 
     /** Content providers of the unit's own apps that look like a Bluetooth phone book. */
     fun makerProviders(ctx: Context): List<String> {
-        val maker = makerPackages(ctx).toSet()
         return try {
             ctx.packageManager.queryContentProviders(null as String?, 0, 0)
-                .filter { it.packageName in maker || !it.packageName.startsWith("com.android") && !it.packageName.startsWith("com.google") }
-                .filter { it.packageName != ctx.packageName }
-                .flatMap { (it.authority ?: "").split(";") }
-                .filter { a -> listOf("bt", "phone", "contact", "call", "book", "pb").any { a.lowercase().contains(it) } }
+                .flatMap { p -> (p.authority ?: "").split(";").filter { Rules.isPhoneBook(p.packageName, it) } }
                 .distinct()
         } catch (e: Exception) {
             emptyList()
@@ -200,7 +196,11 @@ object CarData {
 
     /** Saves the contacts from a .vcf file the user picked. Returns how many were read (0: nothing usable). */
     fun importVcf(ctx: Context, uri: android.net.Uri): Int {
-        val text = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: return 0
+        return importText(ctx, ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: return 0)
+    }
+
+    /** Keeps the contacts of a .vcf text, replacing an earlier import. Returns how many numbers were read. */
+    fun importText(ctx: Context, text: String): Int {
         val list = Rules.parseVcf(text)
         if (list.isEmpty()) return 0
         val arr = JSONArray()
@@ -210,10 +210,9 @@ object CarData {
     }
     fun recents(ctx: Context): String {
         val arr = JSONArray()
-        if (!has(ctx, Manifest.permission.READ_CALL_LOG)) return arr.toString()
         val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault())
         val day = SimpleDateFormat("EEEE", Locale("he"))
-        try {
+        if (has(ctx, Manifest.permission.READ_CALL_LOG)) try {
             ctx.contentResolver.query(
                 CallLog.Calls.CONTENT_URI,
                 arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.CACHED_NAME),
@@ -234,6 +233,15 @@ object CarData {
                 }
             }
         } catch (e: Exception) {
+        }
+        // many units keep calls only inside their Bluetooth app: then the calls Orbit heard itself
+        if (arr.length() == 0) {
+            val own = Phone.log()
+            for (k in 0 until own.length()) {
+                val o = own.getJSONObject(k)
+                val d = o.optLong("at")
+                arr.put(JSONObject().put("number", o.optString("number")).put("name", o.optString("name")).put("type", o.optString("type")).put("time", if (DateUtils.isToday(d)) hhmm.format(Date(d)) else day.format(Date(d))))
+            }
         }
         return arr.toString()
     }

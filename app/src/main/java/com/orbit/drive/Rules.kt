@@ -144,6 +144,72 @@ object Rules {
         return out
     }
 
+    // ---------- the bar over other apps ----------
+
+    /** The screen's width in pixels: what Orbit's own window measured; some units report a wrong one (1920 for 1280) to the bar. */
+    fun screenWidth(savedPx: Int, reportedPx: Int): Int = if (savedPx > 0) savedPx else reportedPx
+
+    /** Width and height of the bar's window, in pixels. pct: the size chosen in the settings (60 to 130). */
+    fun barBox(screenW: Int, pct: Int, mini: Boolean): IntArray {
+        val s = screenW / 1280.0 * pct.coerceIn(60, 130) / 100.0
+        return if (mini) intArrayOf((420 * s).toInt(), (100 * s).toInt()) else intArrayOf(screenW, (84 * s).toInt())
+    }
+
+    /**
+     * How far above the bottom of the screen the bar sits. Topway units draw a strip of their own there (about 52 of 720)
+     * and do not tell Android about it, so it covered the bar. A height the user chose always wins.
+     */
+    fun barLift(screenW: Int, userPx: Int?, topway: Boolean, liftedByAndroid: Boolean): Int {
+        val units = userPx?.coerceIn(0, 200) ?: if (topway && !liftedByAndroid) 52 else 0
+        return (units * screenW / 1280.0).toInt()
+    }
+
+    // ---------- songs, phone books and calls of the unit's maker ----------
+
+    private val TITLE_KEYS = listOf("musicTitle", "trackTitle", "track", "title", "songname", "song", "music_name", "musicName", "id3_title", "name").map { it.lowercase() }
+    /** "musicaArtist" is how Topway spells it. */
+    private val ARTIST_KEYS = listOf("musicaArtist", "musicArtist", "artist", "singer", "artistname", "id3_artist").map { it.lowercase() }
+
+    /** Song and artist from a broadcast's extras, whatever the maker called them; a file name when only the path is there. */
+    fun songFrom(extras: Map<String, String>): Pair<String, String>? {
+        val m = extras.entries.associate { it.key.lowercase() to it.value.trim() }
+        fun first(keys: List<String>) = keys.firstNotNullOfOrNull { k -> m[k]?.takeIf { it.isNotEmpty() } }
+        val title = first(TITLE_KEYS) ?: m["musicpath"]?.substringAfterLast('/')?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: return null
+        return title to (first(ARTIST_KEYS) ?: "")
+    }
+
+    private val MAKERS = listOf("com.tw.", "com.goodocom", "com.gocsdk", "com.goc.", "com.dofun", "com.syu", "com.microntek", "com.nwd", "com.ts.", "com.zjinnova")
+    private val BOOK_WORDS = setOf("bt", "btphone", "bluetooth", "phone", "phonebook", "contact", "contacts", "call", "calls", "calllog", "book", "pb", "pbap")
+
+    /** A provider that may hold the Bluetooth phone book: only the maker's apps, and whole words (Facebook has "book" in it). */
+    fun isPhoneBook(pkg: String, authority: String): Boolean =
+        MAKERS.any { pkg.lowercase().startsWith(it) } && authority.lowercase().split('.', '_', '-').any { it in BOOK_WORDS }
+
+    /** Topway's command service (com.tw.service.xt), call numbers as published for this version. */
+    private val XT_2022 = mapOf(
+        "registerTWCommandCallback" to 1, "unRegisterTWCommandCallback" to 2,
+        "btCall" to 19, "btAccept" to 20, "btHangUP" to 21, "btPlayMusic" to 23, "btPre" to 24, "btNext" to 25,
+        "btGetPhoneStatus" to 26, "btGetConnectedStatus" to 28
+    )
+
+    /**
+     * The call number of one of the service's actions. The service's own table (read from it) always wins; the published numbers
+     * only for the version they were published for. Anything else: null, never a guess — other numbers close apps or the screen.
+     */
+    fun xtCode(name: String, table: Map<String, Int>, version: String): Int? = when {
+        name !in XT_2022 -> null
+        table.isNotEmpty() -> table[name]
+        version.contains("2022.02.17") -> XT_2022[name]
+        else -> null
+    }
+
+    /** The two texts of a Topway call event, in whatever order, as (number, name). */
+    fun callParty(a: String?, b: String?): Pair<String, String> {
+        val t = listOf(a, b).map { (it ?: "").trim() }
+        fun isNumber(v: String) = Regex("\\+?[0-9*#]{3,16}").matches(v.filter { it !in " ()-" })
+        val n = t.indexOfFirst { isNumber(it) }
+        return if (n < 0) "" to (t.firstOrNull { it.isNotEmpty() } ?: "") else t[n] to t[1 - n]
+    }
     private fun vcfText(value: String, params: List<String>): String {
         val qp = params.any { it == "QUOTED-PRINTABLE" || it == "ENCODING=QUOTED-PRINTABLE" }
         if (!qp) return value.replace("\\,", ",").replace("\\;", ";").replace("\\n", " ").replace("\\\\", "\\").trim()
@@ -164,3 +230,38 @@ object Rules {
 
 /** A song as one source reports it. src: which source (for the unit check). */
 data class Track(val title: String, val artist: String, val app: String, val src: String)
+
+/** A finished call. type: in, out or miss. */
+data class CallRecord(val number: String, val name: String, val type: String, val at: Long)
+
+/** Turns the Bluetooth call events into a list of finished calls, for units whose Android call log stays empty. */
+class CallWatch {
+    companion object {
+        const val INCOMING = 1
+        const val DIALING = 2
+        const val ACTIVE = 3
+        const val ENDED = 4
+    }
+
+    private var type = ""
+    private var number = ""
+    private var name = ""
+    private var at = 0L
+
+    /** Returns the call when it ends, otherwise null. */
+    fun onState(state: Int, number: String, name: String, now: Long): CallRecord? {
+        if (number.isNotBlank()) this.number = number
+        if (name.isNotBlank()) this.name = name
+        when (state) {
+            INCOMING -> if (type.isEmpty()) { type = "miss"; at = now }
+            DIALING -> if (type.isEmpty()) { type = "out"; at = now }
+            ACTIVE -> if (type != "out") { type = "in"; if (at == 0L) at = now }
+            ENDED -> {
+                val r = if (type.isNotEmpty() && this.number.isNotBlank()) CallRecord(this.number, this.name, type, at) else null
+                type = ""; this.number = ""; this.name = ""; at = 0L
+                return r
+            }
+        }
+        return null
+    }
+}

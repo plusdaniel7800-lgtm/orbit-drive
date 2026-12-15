@@ -39,11 +39,41 @@ class MainActivity : ComponentActivity() {
         Thread {
             val n = try { CarData.importVcf(this, uri) } catch (e: Exception) { Errors.add(this, "import: " + e.message); 0 }
             Hub.toast(if (n > 0) "יובאו $n אנשי קשר" else "לא נמצאו אנשי קשר בקובץ הזה")
-            ui.post {
-                peopleSent = false
-                if (ready) pushData()
-            }
+            refreshPeople()
         }.start()
+    }
+
+    /** The contacts changed (a file came in, or the phone finished syncing): send them again. */
+    fun refreshPeople() = again { peopleSent = false }
+    /** A call ended. */
+    fun refreshCalls() = again { callsAt = 0L }
+    /** The phone connected or left. */
+    fun refreshState() = again {}
+
+    private fun again(reset: () -> Unit) {
+        ui.post {
+            reset()
+            if (!ready) return@post
+            // a push is already running with the old data: once more when it is done
+            if (pushing) ui.postDelayed({ if (ready) pushData() }, 3000) else pushData()
+        }
+    }
+
+    /** The unit writes the phone's contacts one by one while it syncs: read them once, after it has been quiet for 5 seconds. */
+    private val peopleChanged = Runnable { refreshPeople() }
+    private val peopleWatch = object : android.database.ContentObserver(ui) {
+        override fun onChange(selfChange: Boolean) {
+            ui.removeCallbacks(peopleChanged)
+            ui.postDelayed(peopleChanged, 5000)
+        }
+    }
+    private var watchingPeople = false
+    private fun watchPeople() {
+        if (watchingPeople || !CarData.has(this, Manifest.permission.READ_CONTACTS)) return
+        try {
+            contentResolver.registerContentObserver(android.provider.ContactsContract.Contacts.CONTENT_URI, true, peopleWatch)
+            watchingPeople = true
+        } catch (e: Exception) { Errors.add(this, "contacts watch: " + e.message) }
     }
 
     fun pickContacts() {
@@ -61,7 +91,7 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         web = WebView(this)
-        web.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+        // no layer of its own: the window is drawn by the graphics chip anyway, and an extra layer is one more full-screen copy per frame
         setContentView(web)
         hideBars()
         Hub.main = web
@@ -149,6 +179,7 @@ class MainActivity : ComponentActivity() {
     /** Sends the real apps, contacts, calls and song into the interface. */
     private fun pushData() {
         CarData.startGps(this)
+        watchPeople()
         VolumeWatcher.pushQuiet(this)
         if (pushing) return
         pushing = true
@@ -186,6 +217,7 @@ class MainActivity : ComponentActivity() {
                 .put("btOn", btOn())
                 .put("btName", MusicSources.phoneName())
                 .put("import", true)
+                .put("btLink", Phone.connected ?: JSONObject.NULL)
                 .put("version", BuildConfig.VERSION_CODE)
                 .put("web", maxOf(Prefs.get(this).getInt("webVersion", 0), Web.bundledVersion(this)))
             Hub.jsMain("window.setHostState&&setHostState($state)")
@@ -214,6 +246,8 @@ class MainActivity : ComponentActivity() {
             Manifest.permission.READ_CALL_LOG,
             Manifest.permission.CALL_PHONE
         )
+        // without it Android 12 and up hides the phone's connection, its name and its calls
+        if (Build.VERSION.SDK_INT >= 31) want += Manifest.permission.BLUETOOTH_CONNECT
         if (Build.VERSION.SDK_INT >= 33) want += Manifest.permission.POST_NOTIFICATIONS
         // contacts files (.vcf) in Download, Bluetooth or on a USB stick
         else want += Manifest.permission.READ_EXTERNAL_STORAGE
@@ -311,8 +345,15 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) {
             hideBars()
             // the visible size can change once the system bars hide: re-fit the screen
-            ui.postDelayed({ Hub.jsMain("window.fit&&fit()") }, 300)
+            ui.postDelayed({ Hub.jsMain("window.fit&&fit()"); saveScreen() }, 300)
         }
+    }
+
+    /** The real size of the screen, as this full-screen window sees it: the bar over other apps uses it. */
+    private fun saveScreen() {
+        val w = window.decorView.width
+        val h = window.decorView.height
+        if (w > h && h > 0) Prefs.get(this).edit().putInt("screenW", w).putInt("screenH", h).apply()
     }
 
     private fun hideBars() {
@@ -342,6 +383,9 @@ class MainActivity : ComponentActivity() {
         try { unregisterReceiver(pkgReceiver) } catch (e: Exception) {}
         try { unregisterReceiver(wakeReceiver) } catch (e: Exception) {}
         ui.removeCallbacks(wxTick)
+        ui.removeCallbacks(peopleChanged)
+        if (watchingPeople) contentResolver.unregisterContentObserver(peopleWatch)
+        ContactShare.stop()
         if (Hub.main === web) Hub.main = null
         web.destroy()
         super.onDestroy()

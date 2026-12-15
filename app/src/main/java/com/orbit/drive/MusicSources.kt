@@ -59,6 +59,8 @@ object MusicSources {
         "bt-service" to "מוזיקה · בלוטות' של אנדרואיד",
         "broadcast" to "מוזיקה · שידורי היצרן (Topway, GOC)",
         "notification" to "מוזיקה · טקסט מהתראת הנגן",
+        "bt-state" to "מוזיקה · מצב נגינה מהבלוטות'",
+        "topway" to "מוזיקה · שליטה דרך Topway",
         "keys" to "מוזיקה · מקשי מדיה (גיבוי)"
     )
     private val seenAt = HashMap<String, Long>()
@@ -73,6 +75,7 @@ object MusicSources {
     fun report(): List<Triple<String, Boolean, String>> = LABELS.map { (id, label) ->
         val at = seenAt[id]
         when {
+            id == "topway" -> Triple(label, Phone.ready(), (if (Phone.ready()) "זמין" else "לא זמין כרגע") + if (at != null) " · נשלח ${seenCount[id]} פעמים" else "")
             id == "keys" -> Triple(label, true, "זמין תמיד" + if (at != null) " · נשלח ${seenCount[id]} פעמים" else "")
             at == null -> Triple(label, false, "לא נקלט עדיין. הפעל שיר ובדוק שוב")
             else -> Triple(label, true, "${seenCount[id]} עדכונים · אחרון ${android.text.format.DateFormat.format("HH:mm", at)}")
@@ -96,6 +99,7 @@ object MusicSources {
             val f = IntentFilter().apply { addAction(BluetoothDevice.ACTION_ACL_CONNECTED); addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED) }
             ContextCompat.registerReceiver(app, aclReceiver, f, ContextCompat.RECEIVER_EXPORTED)
         } catch (e: Exception) { Errors.add(app, "bt watch: " + e.message) }
+        Phone.start(app)
         main.postDelayed(watch, 1500)
         connectBt()
     }
@@ -198,7 +202,9 @@ object MusicSources {
         "android.intent.action.MUSIC_INFO", "com.android.music.musicservicecommand", "com.ts.bt.music.info",
         "com.android.music.metachanged", "com.android.music.playstatechanged", "com.spotify.music.metadatachanged",
         "com.htc.music.metachanged", "com.sec.android.app.music.metachanged", "com.miui.player.metachanged",
-        "com.android.bluetooth.a2dp-sink.metachanged", "android.bluetooth.avrcp-controller.profile.action.TRACK_EVENT"
+        "com.android.bluetooth.a2dp-sink.metachanged", "android.bluetooth.avrcp-controller.profile.action.TRACK_EVENT",
+        // Topway: the phone's own answer about the song, the USB player, and whether the phone's music is running
+        "com.android.getelementattrrsp", "com.tw.music.info", A2DP_STATE
     )
 
     private val metaReceiver = object : BroadcastReceiver() {
@@ -206,23 +212,46 @@ object MusicSources {
             try {
                 val ex = i.extras
                 if (ex != null) Errors.seen(app, "mediaSeen", "broadcast:" + i.action + " [" + ex.keySet().joinToString(",") + "]")
-                val title = pickExtra(i, listOf("track", "title", "songname", "song", "name", "music_name", "musicName", "id3_title", "TITLE")) ?: return
-                val artist = pickExtra(i, listOf("artist", "singer", "artistname", "id3_artist", "ARTIST")) ?: ""
-                val playing = if (i.hasExtra("playing")) i.getBooleanExtra("playing", true) else if (i.hasExtra("isPlaying")) i.getBooleanExtra("isPlaying", true) else true
-                fromPlain(Track(title, artist, i.action ?: "", "broadcast"), playing)
+                if (i.action == A2DP_STATE) {
+                    phonePlaying = when (i.getIntExtra("android.bluetooth.profile.extra.STATE", -1)) { 10 -> true; 11 -> false; else -> return }
+                    mark("bt-state")
+                    if (plainShown != null && !controllerHasSong()) { plainPlaying = phonePlaying == true; showPlainOrClear() }
+                    return
+                }
+                if (ex == null) return
+                @Suppress("DEPRECATION") val texts = ex.keySet().mapNotNull { k -> (ex.get(k) as? CharSequence)?.let { k to it.toString() } }.toMap()
+                val (title, artist) = Rules.songFrom(texts) ?: return
+                val usb = i.action == "com.tw.music.info"
+                val playing = if (i.hasExtra("playing")) i.getBooleanExtra("playing", true) else if (i.hasExtra("isPlaying")) i.getBooleanExtra("isPlaying", true) else if (usb) true else phonePlaying ?: true
+                fromPlain(Track(title, artist, if (i.action == "com.android.getelementattrrsp") "bt" else i.action ?: "", "broadcast"), playing)
             } catch (e: Exception) { Errors.add(app, "music broadcast: " + e.message) }
         }
     }
 
-    private fun pickExtra(i: Intent, keys: List<String>): String? {
-        val ex = i.extras ?: return null
-        for (k in ex.keySet()) {
-            if (keys.any { it.equals(k, true) }) {
-                @Suppress("DEPRECATION") val v = ex.get(k)?.toString()?.trim()
-                if (!v.isNullOrEmpty()) return v
-            }
-        }
-        return null
+    private const val A2DP_STATE = "android.bluetooth.a2dpsink.profile.action.PLAYING_STATE_CHANGED"
+
+    /** Whether the phone is sending music over Bluetooth (null: the unit never said). */
+    private var phonePlaying: Boolean? = null
+
+    /** Whether something is playing now, as far as the plain sources know. */
+    fun plainIsPlaying(): Boolean = phonePlaying ?: (app.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive
+
+    /** The music on now comes from the phone over plain Bluetooth (not CarPlay, not the USB player). */
+    fun fromPhone(): Boolean = phonePlaying == true || plainShown?.let { it.src == "broadcast" && it.app != "com.tw.music.info" } == true
+
+    /** A button was pressed: show the result at once; the unit's own event corrects it if needed. */
+    fun assumePlaying(on: Boolean) {
+        phonePlaying = on
+        if (plainShown != null && !controllerHasSong()) { plainPlaying = on; showPlainOrClear() }
+    }
+
+    /** The unit's Bluetooth says the phone came or left. */
+    fun phoneChanged(on: Boolean) {
+        btTries = 0
+        if (on) { connectBt(); return }
+        phonePlaying = null
+        plain.clear()
+        if (ctrlSrc == "bt-service") follow(null, "") else if (!controllerHasSong()) showPlainOrClear()
     }
 
     // ---------- 4. notification text (fed by MediaListener) ----------
@@ -345,7 +374,10 @@ object MusicSources {
     /** Names of connected Bluetooth devices (the phone), by address. */
     private val connected = LinkedHashMap<String, String>()
 
-    fun phoneName(): String = connected.values.lastOrNull() ?: ""
+    fun phoneName(): String {
+        if (connected.isEmpty()) connected.putAll(Phone.connectedNames(app))
+        return connected.values.lastOrNull { it.isNotEmpty() } ?: if (Phone.connected == true) "הטלפון" else ""
+    }
 
     private val aclReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -382,7 +414,10 @@ object MusicSources {
                 if (active && !wasActive) btTries = 0
                 wasActive = active
                 // a name from a plain source, and then 10 s of silence: the song is over
-                if (plainShown != null && !controllerHasSong() && quietSince > 0 && System.currentTimeMillis() - quietSince > 10000) {
+                // (while the phone is still connected the name stays, paused, so play can be pressed again)
+                if (plainShown != null && !controllerHasSong() && Phone.connected == true && quietSince > 0) {
+                    if (plainPlaying && phonePlaying != true && System.currentTimeMillis() - quietSince > 4000) { plainPlaying = false; showPlainOrClear() }
+                } else if (plainShown != null && !controllerHasSong() && quietSince > 0 && System.currentTimeMillis() - quietSince > 10000) {
                     plain.clear()
                     plainShown = null
                     clearNow()

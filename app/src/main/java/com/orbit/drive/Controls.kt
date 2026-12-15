@@ -25,6 +25,7 @@ object Controls {
             "beep" -> touchSounds(ctx, v == "true")
         }
         Prefs.get(ctx).edit().putString("cfg_$key", v).apply()
+        if (key == "dockPct" || key == "dockLift") OverlayService.refit()
         if (key == "navApp") Prefs.get(ctx).edit().putString("navApp", v).apply()
         if (key == "eq" || key == "bass" || key == "treble") applySound(ctx)
     }
@@ -135,6 +136,10 @@ object Controls {
                         "prev" -> t.skipToPrevious()
                         else -> if (c.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING) t.pause() else t.play()
                     }
+                } else if (MusicSources.fromPhone() && Phone.music(cmd, MusicSources.plainIsPlaying())) {
+                    // Topway's own Bluetooth player takes no media keys: its command service does it
+                    MusicSources.mark("topway")
+                    if (cmd != "next" && cmd != "prev") MusicSources.assumePlaying(if (cmd == "toggle") !MusicSources.plainIsPlaying() else cmd == "play")
                 } else {
                     // nothing to control directly (Bluetooth or maker player): send the media keys, as the wheel buttons do
                     MusicSources.mark("keys")
