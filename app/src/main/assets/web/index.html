@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>מסלול ונסיעה</title>
+<title>Orbit Drive</title>
 <style>
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{-webkit-text-size-adjust:100%;overscroll-behavior:none}
@@ -355,7 +355,11 @@ canvas{display:block}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important;transition-delay:0s!important}}
 .still *{transition:none!important}
 #drv,#lg,#re{display:none!important}
-#demofast{position:absolute;left:22px;top:14px;z-index:40;font:600 15px system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:7px 16px;backdrop-filter:blur(8px)}#demofast.on{background:rgba(var(--acc,255,42,64),.35);border-color:rgba(255,80,80,.8)}#ui.off #demofast,#ui.egg #demofast{display:none}</style>
+#demofast{position:absolute;left:22px;top:14px;z-index:40;font:600 15px system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:7px 16px;backdrop-filter:blur(8px)}#demofast.on{background:rgba(var(--acc,255,42,64),.35);border-color:rgba(255,80,80,.8)}#ui.off #demofast,#ui.egg #demofast{display:none}.unit .wx{display:none}.en #dock{direction:ltr}
+.card .n,.card .r,#dock .ms b,#dock .ms span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#dock .ms{min-width:0;max-width:330px}#dock .ms>div{min-width:0}#dock .ms i{flex:none}
+.mi h2,.mi .ar{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.q{max-height:150px;overflow:hidden}
+.en .mo,.en .rd,.en .oc{left:auto;right:60px}.en .mtime{left:auto;right:60px}.en #musp h1{right:auto;left:60px;direction:ltr}
+</style>
 </head>
 <body>
 <div id="ui" class="off s1 r">
@@ -379,8 +383,10 @@ canvas{display:block}
 const S=1,R=true,$=i=>document.getElementById(i),ui=$('ui'),TAU=Math.PI*2,Q=new URLSearchParams(location.search),CX=640,CY=S===2?262:392,RX=545,RY=160;
 /* Host bridge: the Android app injects window.CarHost {open(id), speak(text)}; without it this runs as a demo. */
 /* the Android app exposes window.CarNative (strings only); this wraps it into CarHost */
-if(!window.CarHost&&window.CarNative){const N=window.CarNative,j=v=>JSON.stringify(v===undefined?null:v);window.CarHost={speak:(t,l)=>N.speak(String(t),l||'en-GB'),open:k=>N.open(String(k)),launch:id=>N.launch(String(id)),set:(k,v)=>N.set(String(k),j(v)),call:n=>N.call(String(n)),
-  radio:(c,f)=>N.radio(String(c),String(f==null?'':f)),media:(c,a)=>N.media(String(c),String(a==null?'':a)),update:()=>N.update(),navTo:(a,b)=>N.navTo(String(a),String(b)),lang:l=>N.lang(String(l)),home:k=>N.home(String(k||'')),dockSize:m=>N.dockSize(!!m),diag:()=>N.diagAsync?new Promise(ok=>{window.onDiag=d=>ok(d);N.diagAsync()}):JSON.parse(N.diag())}}
+if(!window.CarHost&&window.CarNative){const N=window.CarNative,j=v=>JSON.stringify(v===undefined?null:v),has=k=>{try{return typeof N[k]==='function'}catch(e){return false}},H={},S=v=>String(v==null?'':v),add=(k,f)=>{if(has(k))H[k]=(...a)=>{try{return f(...a)}catch(e){console.error(e)}}};
+  add('speak',(t,l)=>N.speak(S(t),l||'en-GB'));add('open',k=>N.open(S(k)));add('launch',id=>N.launch(S(id)));add('set',(k,v)=>N.set(S(k),j(v)));add('call',n=>N.call(S(n)));add('radio',(c,f)=>N.radio(S(c),S(f)));add('media',(c,a)=>N.media(S(c),S(a)));add('update',()=>N.update());add('navTo',(a,b)=>N.navTo(S(a),S(b)));add('lang',l=>N.lang(S(l)));add('home',k=>N.home(S(k)));add('dockSize',m=>N.dockSize(!!m));
+  if(has('diagAsync')||has('diag'))H.diag=()=>new Promise(ok=>{let done=false;const fin=d=>{if(!done){done=true;ok(Array.isArray(d)?d:[])}};window.onDiag=fin;setTimeout(()=>fin([]),9000);try{if(has('diagAsync'))N.diagAsync();else fin(JSON.parse(N.diag()||'[]'))}catch(e){fin([])}});
+  window.CarHost=H}
 const host=window.CarHost||null,still=Q.has('still');
 if(window.CarNative&&window.CarNative.log){const lg=m=>{try{window.CarNative.log(String(m).slice(0,300))}catch(e){}};addEventListener('error',e=>lg((Q.has('dock')?'[bar] ':'')+e.message+' @'+e.lineno));addEventListener('unhandledrejection',e=>lg('promise: '+(e.reason&&e.reason.message||e.reason)))}
 const RINGS={ruby:[[255,42,64],[255,170,150],'אדום'],amber:[[255,116,24],[255,214,160],'כתום'],ice:[[150,206,255],[255,255,255],'לבן קרח'],violet:[[134,84,255],[214,190,255],'סגול']};
@@ -391,7 +397,7 @@ function setCust(){const a=hsv(cust.h,cust.s,1);RINGS.custom=[a,a.map(x=>Math.ro
 setCust();
 let ring=['ruby','ice','amber'][S-1];try{const r=localStorage['ring'+S];if(r in RINGS)ring=r}catch(e){}
 let A,B,K=1;const c=(k,a)=>`rgba(${k.join()},${a})`,mod=(a,n)=>((a%n)+n)%n,lerp=(a,b,t)=>a+(b-a)*t;
-function fit(){if(Q.has('dock')){K=(+Q.get('w')||Math.max(innerWidth,screen.width))/1280;ui.style.left=(innerWidth-1280*K)+'px';ui.style.top=(innerHeight-720*K)+'px';ui.style.transformOrigin='0 0';ui.style.transform=`scale(${K})`;return}if(still){K=1;ui.style.left=ui.style.top=0;return}
+function fit(){carBox=warpBox=null;if(Q.has('dock')){K=(+Q.get('w')||Math.max(innerWidth,screen.width))/1280;ui.style.left=(innerWidth-1280*K)+'px';ui.style.top=(innerHeight-720*K)+'px';ui.style.transformOrigin='0 0';ui.style.transform=`scale(${K})`;return}if(still){K=1;ui.style.left=ui.style.top=0;return}
   /* the real visible size (some units report the layout size wrong at start), plus the user's own fine-tune from Settings > Display */
   const vv=window.visualViewport,de=document.documentElement,w=Math.round(Math.min(vv?vv.width:1e9,de.clientWidth||1e9,innerWidth)),h=Math.round(Math.min(vv?vv.height:1e9,de.clientHeight||1e9,innerHeight));
   let zoom=100,ox=0,oy=0;try{const c0=JSON.parse(localStorage.cfg||'{}');zoom=+c0.zoom||100;ox=+c0.ox||0;oy=+c0.oy||0}catch(e){}
@@ -660,8 +666,8 @@ for(const r in RINGS){const b=document.createElement('button');b.dataset.r=r;b.s
 function pickUI(){$('hue').firstChild.style.left=cust.h/360*100+'%';$('hue').firstChild.style.background=`hsl(${cust.h},100%,50%)`;const full=hsv(cust.h,1,1).join();$('sat').style.background=`linear-gradient(90deg,#fff,rgb(${full}))`;$('sat').firstChild.style.left=(cust.s-.12)/.88*100+'%';$('sat').firstChild.style.background='rgb('+RINGS.custom[0].join()+')';
   const d=$('dots').querySelector('.any i');if(d)d.style.setProperty('--d',RINGS.custom[0].join())}
 function openPick(){pickUI();$('pick').classList.add('on')}
-function slide(el,set){const go=e=>{const r=el.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));set(x);setCust();ring='custom';paint();pickUI()};
-  el.addEventListener('pointerdown',e=>{e.stopPropagation();el.setPointerCapture(e.pointerId);go(e);const mv=ev=>go(ev),up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);try{localStorage.cust=JSON.stringify(cust);localStorage['ring'+S]='custom'}catch(_){}};el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up)})}
+function slide(el,set){const go=e=>{const r=el.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));set(x);setCust();ring='custom';if(!go.r)go.r=requestAnimationFrame(()=>{go.r=0;paint();pickUI()})};
+  el.addEventListener('pointerdown',e=>{e.stopPropagation();el.setPointerCapture(e.pointerId);go(e);const mv=ev=>go(ev),up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);try{localStorage.cust=JSON.stringify(cust);localStorage['ring'+S]='custom'}catch(_){}};el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)})}
 slide($('hue'),x=>cust.h=Math.round(x*360)%360);slide($('sat'),x=>cust.s=.12+.88*x);
 $('pick').addEventListener('pointerdown',e=>e.stopPropagation());$('pkok').onclick=()=>$('pick').classList.remove('on');
 addEventListener('pointerdown',e=>{if($('pick').classList.contains('on')&&!e.target.closest('#pick,#dots'))$('pick').classList.remove('on')},true);
@@ -670,13 +676,13 @@ paint();
 
 /* ---------- demo data: speed and music (the Android app replaces these) ---------- */
 let drive=false,speed=0,sweep=0,play=true,pos=.3,song=0;
-let NOW=null;window.setNowPlaying=n=>{if(!n){NOW=null;play=false;pos=0;music();if(cur&&cur.k==='mus')buildMusic();if($('ext').classList.contains('on'))buildDock();return}if(n&&n.generic){if(!n.playing&&!(NOW&&NOW.generic)){play=false;music();return}n=Object.assign({},n,{title:tx(['מוזיקה מהטלפון','Music from your phone']),artist:tx(['מתנגן דרך בלוטות\'','Playing over Bluetooth'])})}if(n&&!String(n.title||'').trim()){NOW=null;play=!!n.playing;music();return}const same=NOW&&n&&NOW.title===n.title&&NOW.artist===n.artist;if(same&&!n.art&&NOW.art)n.art=NOW.art;NOW=n;if(seeking)return;if(typeof n.playing==='boolean')play=n.playing;if(n.pos!=null&&n.dur)pos=n.pos/n.dur;music();if(cur&&cur.k==='mus'&&!same)buildMusic();if($('ext').classList.contains('on')&&!same)buildDock()};
+let NOW=null;window.setNowPlaying=n=>{if(n&&typeof n==='object'){n=Object.assign({},n);for(const k of['title','artist','app'])if(k in n)n[k]=clean(n[k]);if('art' in n)n.art=imgOk(n.art);if(Array.isArray(n.queue))n.queue=n.queue.slice(0,5).map(q=>({id:+q.id||0,title:clean(q.title),artist:clean(q.artist)}));else delete n.queue;for(const k of['dur','pos'])if(k in n&&!isFinite(+n[k]))delete n[k]}else if(n)n=null;if(!n){NOW=null;play=false;pos=0;music();if(cur&&cur.k==='mus')buildMusic();if($('ext').classList.contains('on'))buildDock();return}if(n&&n.generic){if(!n.playing&&!(NOW&&NOW.generic)){play=false;music();return}n=Object.assign({},n,{title:tx(['מוזיקה מהטלפון','Music from your phone']),artist:tx(['מתנגן דרך בלוטות\'','Playing over Bluetooth'])})}if(n&&!String(n.title||'').trim()){NOW=null;play=!!n.playing;music();return}const same=NOW&&n&&NOW.title===n.title&&NOW.artist===n.artist;if(same&&!n.art&&NOW.art)n.art=NOW.art;NOW=n;if(seeking)return;if(typeof n.playing==='boolean')play=n.playing;if(n.pos!=null&&n.dur)pos=n.pos/n.dur;music();if(cur&&cur.k==='mus'&&!same)buildMusic();if($('ext').classList.contains('on')&&!same)buildDock()};
 function tx(a){return a[lang==='he'?0:1]}
 function music(){const S2=T().songs,idle=host&&!NOW;$('sn').textContent=NOW?NOW.title:idle?tx(['לא מתנגן כרגע','Nothing playing']):S2[song][0];$('sr').textContent=NOW?NOW.artist:idle?tx(['לחץ כדי לבחור מוזיקה','Tap to choose music']):S2[song][1];$('pi').setAttribute('d',play?'M7 5h3.500v14H7zM13.500 5H17v14h-3.500z':'M8 5v14l11-7z')}music();
 $('pl').onclick=()=>{play=!play;if(host&&host.media)host.media(play?'play':'pause');music()};$('nx').onclick=()=>{if(host&&host.media)return host.media('next');song=(song+1)%3;pos=0;music()};$('pv').onclick=()=>{if(host&&host.media)return host.media('prev');song=(song+2)%3;pos=0;music()};
 /* ---------- speed: detected automatically. Priority: the car app (window.setSpeed, from GPS or the car's own data) -> phone/tablet GPS -> ?demo ---------- */
 const live={kmh:0,at:0,src:''},demo=Q.has('demo');
-function setDrive(on){if(on===drive)return;drive=on;if(!on&&window.tripEnd)tripEnd();$('drv').setAttribute('aria-pressed',on);ui.classList.toggle('drive',on);if(on)boost=Math.max(boost,1.2)}
+function setDrive(on){if(on===drive)return;drive=on;$('drv').setAttribute('aria-pressed',on);ui.classList.toggle('drive',on);if(on)boost=Math.max(boost,1.2)}
 window.setPos=(a,b)=>{live.lat=a;live.lon=b};window.setSpeed=k=>{live.kmh=Math.max(0,+k||0);live.at=performance.now();live.src='host'};
 /* demo only (not on the car unit): a button that pretends to drive at 130 km/h */
 if(!host)addEventListener('load',()=>{const b=document.createElement('button');b.id='demofast';b.type='button';let on=false,iv=0;const lab=()=>{b.textContent=on?(lang==='he'?'עצור הדגמה':'Stop demo'):(lang==='he'?'הדגמה: נסיעה 130 קמ״ש':'Demo: drive 130 km/h')};lab();
@@ -689,14 +695,19 @@ if(!host&&!demo&&!still&&navigator.geolocation){let prev=null,fb=0;try{navigator
     if(dt>=.5&&dt<10&&c.accuracy<35&&d>c.accuracy*.5){fb=fb?fb*.5+d/dt*3.6*.5:d/dt*3.6;k=fb}else if(dt>=.5&&d<=c.accuracy*.5){fb=0;k=0}}
   prev={t:p.timestamp,la:c.latitude,lo:c.longitude};if(k==null||c.accuracy>80)return;live.kmh=k<.8?0:k;live.lat=c.latitude;live.lon=c.longitude;live.at=performance.now();live.src='gps'},()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:15000})}catch(e){}}
 let slowSince=0;function beepOnce(){try{const a=beepOnce.a||(beepOnce.a=new (window.AudioContext||window.webkitAudioContext)()),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,a.currentTime);g.gain.exponentialRampToValueAtTime(.25,a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.35);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.4)}catch(e){}}function autoDrive(t){if(demo){live.kmh=t%40<5?0:Math.min(150+40*Math.sin(t*.35),(t%40-5)*14)}else if(live.src==='gps'&&performance.now()-live.at>8000)live.kmh*=.97;
-  {const al=cfg.alert&&speed>cfg.alertV;if(al!==ui.classList.contains('alert')){ui.classList.toggle('alert',al);if(al)beepOnce()}}if(speed>cfg.thr){slowSince=0;if(!drive&&cfg.autoNav&&host&&host.open)host.open('nav');setDrive(true)}else if(drive){if(speed<3){if(!slowSince)slowSince=t;else if(t-slowSince>4)setDrive(false)}else slowSince=0}}
+  {const al=cfg.alert&&speed>cfg.alertV;if(al!==ui.classList.contains('alert')){ui.classList.toggle('alert',al);if(al)beepOnce()}}if(speed>cfg.thr){slowSince=0;if(!drive&&cfg.autoNav&&host&&host.open&&!autoNavDone){autoNavDone=true;host.open('nav')}setDrive(true)}else if(drive){if(speed<3){if(!slowSince)slowSince=t;else if(t-slowSince>4)setDrive(false)}else slowSince=0}
+  /* the trip ends after 3 minutes parked, not at every red light */
+  if(!drive&&trip&&slowSince&&t-slowSince>180&&window.tripEnd)tripEnd()}
+let autoNavDone=false;
 
 /* ---------- 3D car: drag to turn, tap to flash ---------- */
-const REST=[.6,.82,.52][S-1],V=Q.has('dock')?null:Car3D($('cv'));let yv=0,hold=false,moved=0,idle=0,bootAt=-1e9,winkAt=-1e9,sig='';
+const REST=[.6,.82,.52][S-1];let V=null;try{V=Q.has('dock')?null:Car3D($('cv'))}catch(e){console.error(e)}
+if(V){V.ready.catch(e=>console.error(e));$('cv').addEventListener('webglcontextlost',e=>e.preventDefault());$('cv').addEventListener('webglcontextrestored',()=>location.reload())}
+let yv=0,hold=false,moved=0,idle=0,bootAt=-1e9,winkAt=-1e9,sig='';
 if(V){V.ready.then(()=>{sig=''});V.yaw=REST;V.pitch=S===2?.13:.16;V.span=S===3?535:515;V.aim=S===2?62:66;const q=$('cv');let px;
   q.addEventListener('pointerdown',e=>{if(ui.classList.contains('off'))return;e.stopPropagation();dragged=false;hold=true;moved=0;px=e.clientX;yv=0;bootAt=-1e9;try{q.setPointerCapture(e.pointerId)}catch(_){}});
   q.addEventListener('pointermove',e=>{if(!hold)return;const d=(e.clientX-px)/K*.0085;px=e.clientX;moved+=Math.abs(d);V.yaw+=d;yv=.6*yv+.4*d*30});
-  const up=()=>{hold=false;idle=performance.now()/1000};q.addEventListener('pointerup',up);q.addEventListener('pointercancel',up)}
+  const up=()=>{hold=false;idle=performance.now()/1000};q.addEventListener('pointerup',up);q.addEventListener('pointercancel',up);q.addEventListener('pointercancel',up)}
 const flick=a=>a<.11?a*8:a<.18?.1:a<.31?1:a<.38?.4:1;
 /* easter egg: tap a window -> zoom in, window rolls down, the driver is in there */
 let egg=false,eo=0,eggAt=0,eggYaw=0;
@@ -718,8 +729,8 @@ function car(t,dt){if(!V)return;const b=t-bootAt,w=t-winkAt;
   if(egg&&(speed>3||V.t>22))closeEgg();
   if(egg||eo>0){eo=Math.max(0,Math.min(1,eo+dt/(egg?2.9:-2.2)));const s=(a,b)=>{const k=Math.max(0,Math.min(1,(eo-a)/(b-a)));return k*k*(3-2*k)},k=s(0,.5);V.yaw=lerp(eggYaw,.3,k);V.span=lerp(515,168,k);V.aim=lerp(66,107,k);V.pitch=lerp(.16,.10,k);V.sx=-12*k;V.open=s(.36,.76);V.out=s(.76,1);if(eo>.9)V.t+=dt}
   if(cur&&P.classList.contains('in')&&t-enterAt>.8)return;const z=(chase>0||V.fire>.01)?(LITE?.9:Math.min(1.25,K*(devicePixelRatio||1))):LITE?(eo>0?1.25:1):Math.min(2,(still?1:Math.max(1,K*(devicePixelRatio||1)))*(eo>0?1.5:1)),g=[(V.fire>.01||chase>0)?t:'',V.yaw.toFixed(4),LITE?(b<1.7?Math.floor(t*15):'p'):V.spin.toFixed(2),V.head,V.tail,ring,z,eo,eo&&V.t].join();if(g===sig)return;sig=g;
-  V.size($('car').offsetWidth*1.18*z,$('car').offsetHeight*1.6*z);V.draw()}
-let enterAt=0;
+  if(!carBox)carBox=[$('car').offsetWidth,$('car').offsetHeight];V.size(carBox[0]*1.18*z,carBox[1]*1.6*z);V.draw()}
+let enterAt=0;var carBox=null,warpBox=null;addEventListener('resize',()=>{carBox=warpBox=null});
 /* ---------- motion ---------- */
 const G0=$('g0').getContext('2d'),G1=$('g1').getContext('2d');let last=0,boost=0,roll=0,beat=0;
 /* performance: on the car unit everything heavy is drawn less often; if frames still drop, it backs off further */
@@ -758,7 +769,7 @@ function drawRoad(){const CK=CK0();const{vx,h:H,x0,f0,f1,s0,s1}=RD,wide=1300-x0,
   if(CK>.01)warp(CK);G0.lineCap=G1.lineCap='butt'}
 /* chase view: wind lines rush out of the point ahead on the horizon, past the car, toward you */
 let WR=0;const CK0=()=>chase*chase*(3-2*chase);
-function warp(k){if(!V)return;const h=V.proj([-6000,70,0]);if(!h)return;const cr=$('cv').getBoundingClientRect(),ur=ui.getBoundingClientRect(),vx=(cr.left-ur.left+h[0]*cr.width)/K,vy=(cr.top-ur.top+h[1]*cr.height)/K;
+function warp(k){if(!V)return;const h=V.proj([-6000,70,0]);if(!h)return;if(!warpBox)warpBox=[$('cv').getBoundingClientRect(),ui.getBoundingClientRect()];const cr=warpBox[0],ur=warpBox[1],vx=(cr.left-ur.left+h[0]*cr.width)/K,vy=(cr.top-ur.top+h[1]*cr.height)/K;
   for(let i=0;i<ST.length;i++){const s=ST[i],a=mod(s.o*91.7+i*2.399,TAU),ph=mod(s.o*3.7+WR*(.55+s.v*.6),1),e=ph*ph,r0=30+e*1150,len=(14+e*330)*(.6+s.l),ca=Math.cos(a),sa=Math.sin(a)*.58;
     const mx=vx+ca*(r0+len*.5),my=vy+sa*(r0+len*.5),al=k*Math.min(1,ph*5)*Math.min(1,(1-ph)*3)*(.45+.55*s.w)*(Math.abs(mx-640)<240&&my<165?.2:1);if(al<.02)continue;const p=e>.35&&Math.abs(ca)>.55?G1:G0;
     p.lineWidth=(.8+2.6*e*s.w)*(p===G1?1.3:1);p.strokeStyle=c(s.w>.6?B:A,al*.55);p.beginPath();p.moveTo(vx+ca*r0,vy+sa*r0);p.lineTo(vx+ca*(r0+len),vy+sa*(r0+len));p.stroke();
@@ -792,14 +803,14 @@ requestAnimationFrame(frame);
 
 /* ---------- clock + English greeting ---------- */
 const now=()=>{const d=new Date();if(Q.has('hour'))d.setHours(+Q.get('hour'));return d};
-function tick(){const d=now();$('tm').textContent=d.toLocaleTimeString(T().locale,{hour:'2-digit',minute:'2-digit',hour12:false});$('dt').textContent=d.toLocaleDateString(T().locale,{weekday:'long',day:'numeric',month:'long'});$('night').classList.toggle('on',!still&&(d.getHours()>=21||d.getHours()<5))}tick();setInterval(tick,5000);
+function tick(){const d=now();let c24=true,nt='auto';try{c24=cfg.clock24!==false;nt=cfg.night}catch(e){}$('tm').textContent=d.toLocaleTimeString(T().locale,{hour:'2-digit',minute:'2-digit',hour12:!c24});$('dt').textContent=d.toLocaleDateString(T().locale,{weekday:'long',day:'numeric',month:'long'});$('night').classList.toggle('on',!still&&(nt==='on'||(nt!=='off'&&(d.getHours()>=21||d.getHours()<5))))}tick();setInterval(tick,5000);
 function greeting(d,L=T()){const h=d.getHours(),[g,w]=L.greet[h>=5&&h<12?0:h>=12&&h<17?1:h>=17&&h<22?2:3];return{g,date:L.today+d.toLocaleDateString(L.locale,{weekday:'long',month:'long',day:'numeric'}),w}}
 let voices=[];const sy=window.speechSynthesis;if(sy){const f=()=>{voices=sy.getVoices()};f();sy.onvoiceschanged=f}
 /* the greeting is always spoken in English, by a warm, friendly female voice when the device has one */
-function pick(){const en=voices.filter(v=>/^en/i.test(v.lang)),gb=en.filter(v=>/GB/i.test(v.lang));for(const r of[/sonia.*natural|libby.*natural|jenny.*natural|aria.*natural|natural.*(sonia|libby|jenny|aria)/i,/serena|kate|stephanie|martha|samantha|karen|moira/i,/google uk english female/i,/sonia|libby|hazel|susan|jenny|aria|zira|female/i])for(const v of en)if(r.test(v.name)&&!/\bmale\b/i.test(v.name.replace(/female/i,'')))return v;return gb[0]||en[0]}
+function pick(){const en=voices.filter(v=>/^en/i.test(v.lang)),gb=en.filter(v=>/GB/i.test(v.lang));for(const r of[/sonia.*natural|libby.*natural|jenny.*natural|aria.*natural|natural.*(sonia|libby|jenny|aria)/i,/serena|kate|stephanie|martha|samantha|karen|moira/i,/google uk english female/i,/sonia|libby|hazel|susan|jenny|aria|zira|female/i])for(const v of en)if(r.test(v.name)&&!/\bmale\b/i.test(v.name.replace(/female/i,'')))return v;const notMale=v=>!/\bmale\b|daniel|arthur|oliver|ryan|thomas|george|guy|david|mark|james/i.test(v.name.replace(/female/i,''));return en.find(v=>/google us english/i.test(v.name))||gb.find(notMale)||en.find(notMale)||en[0]}
 let said=false;function speak(t){said=true;if(host&&host.speak)return host.speak(t,'en-GB');if(!sy)return;sy.cancel();const u=new SpeechSynthesisUtterance(t),v=pick();if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1.04;sy.speak(u)}
 let timers=[];const later=(f,ms)=>timers.push(setTimeout(f,ms)),stop=()=>{timers.forEach(clearTimeout);timers=[]};
-function ignition(){stop();if(egg)closeEgg();ui.classList.remove('talk');ui.classList.add('off','boot');void ui.offsetWidth;ui.classList.remove('off');sweep=1;boost=2;bootAt=performance.now()/1000;sig='';
+function ignition(){stop();autoNavDone=false;if(egg)closeEgg();ui.classList.remove('talk');ui.classList.add('off','boot');void ui.offsetWidth;ui.classList.remove('off');sweep=1;boost=2;bootAt=performance.now()/1000;sig='';
   const m=greeting(now());$('h1').textContent=m.g;$('h2').textContent=m.date+'. '+m.w+'.';
   const e=greeting(now(),TXT.en);said=false;later(()=>{ui.classList.add('talk');if(cfg.greet)speak(`${e.g}${cfg.name?', '+cfg.name:''}. ${e.w}. ${e.date}.`);else said=true;if(sy&&!host)setTimeout(()=>{if(!sy.speaking&&!sy.pending)said=false},600)},1100);
   pending=`${e.g}. ${e.w}. ${e.date}.`;later(()=>ui.classList.remove('boot'),2800);later(()=>ui.classList.remove('talk'),8200)}
@@ -830,9 +841,13 @@ const cfg={bright:100,night:'auto',vol:60,navvol:70,greet:true,wifi:true,bt:true
   name:'',wx:true,remind:true,testDate:'',insDate:'',oilKm:15000,
   pin:false,valet:false,guest:false,
   backup:true,devMode:false};
-try{Object.assign(cfg,JSON.parse(localStorage.cfg||'{}'))}catch(e){}
+const CFG0=JSON.parse(JSON.stringify(cfg));
+try{const sv=JSON.parse(localStorage.cfg||'{}');if(sv&&typeof sv==='object')for(const k in sv)if(typeof sv[k]===typeof CFG0[k]||!(k in CFG0))cfg[k]=sv[k]}catch(e){}
 const saveCfg=()=>{try{localStorage.cfg=JSON.stringify(cfg)}catch(e){}};
-const tr=x=>Array.isArray(x)?x[lang==='he'?0:1]:x;
+const tr=x=>Array.isArray(x)?(x[lang==='he'?0:1]??x[0]):x;
+/* text that comes from other apps (song names, contacts, app names) is shown, never run: the few characters that could form code are swapped for look-alikes */
+const clean=v=>String(v==null?'':v).replace(/[<>"'`]/g,c=>({'<':'‹','>':'›','"':'”',"'":'’','`':'’'}[c])).slice(0,300);
+const imgOk=v=>typeof v==='string'&&/^data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+$/.test(v)?v:'';
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)}
 function hostSet(k,v){if(host&&host.set)try{host.set(k,v)}catch(e){}}
 function applyCfg(init){$('dim').style.opacity=host?0:(1-cfg.bright/100)*.7;if(!init)hostSet('brightness',cfg.bright)}
@@ -855,7 +870,7 @@ function row(spec){const d=document.createElement('div');d.className='cd'+(spec.
   else if(spec.type==='rs'){const f=spec.f||(v=>v+'%');d.innerHTML=hd+`<div class="v">${f(cfg[spec.k])}</div></div><div class="rs"><s></s><b></b></div>`;const r=d.querySelector('.rs'),v=d.querySelector('.v'),
       show=()=>{const x=(cfg[spec.k]-spec.min)/(spec.max-spec.min)*100,pos=lang==='he'?100-x:x;r.lastChild.style.left=pos+'%';r.firstChild.style.cssText=lang==='he'?`left:${pos}%;right:0`:`left:0;width:${pos}%`;v.textContent=f(cfg[spec.k])};
     const go=e=>{const b=r.getBoundingClientRect();let x=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width));if(lang==='he')x=1-x;cfg[spec.k]=Math.round(spec.min+x*(spec.max-spec.min));show();spec.on&&spec.on()};
-    r.addEventListener('pointerdown',e=>{e.stopPropagation();r.setPointerCapture(e.pointerId);go(e);const mv=ev=>go(ev),up=()=>{r.removeEventListener('pointermove',mv);r.removeEventListener('pointerup',up);saveCfg();hostSet(spec.k,cfg[spec.k])};r.addEventListener('pointermove',mv);r.addEventListener('pointerup',up)});show()}
+    r.addEventListener('pointerdown',e=>{e.stopPropagation();r.setPointerCapture(e.pointerId);go(e);const mv=ev=>go(ev),up=()=>{r.removeEventListener('pointermove',mv);r.removeEventListener('pointerup',up);saveCfg();hostSet(spec.k,cfg[spec.k])};r.addEventListener('pointermove',mv);r.addEventListener('pointerup',up);r.addEventListener('pointercancel',up)});show()}
   else if(spec.type==='sg'){d.innerHTML=hd+'</div><div class="sgm"></div>';const g=d.querySelector('.sgm');for(const[val,lab]of spec.o){const b=document.createElement('button');b.textContent=tr(lab);const cv=spec.get?spec.get():cfg[spec.k];b.setAttribute('aria-pressed',cv===val);b.onclick=()=>{if(spec.set)spec.set(val);else{cfg[spec.k]=val;saveCfg();hostSet(spec.k,val)}for(const x of g.children)x.setAttribute('aria-pressed',x===b)};g.append(b)}}
   else if(spec.type==='bt'){d.innerHTML=hd+'</div>'+`<button class="bt">${tr(spec.b)}</button>`;d.querySelector('.bt').onclick=spec.act}
   else if(spec.type==='col'){d.innerHTML=hd+'</div><div class="sw"></div>';const g=d.querySelector('.sw');for(const r in RINGS){const b=document.createElement('button');b.style.setProperty('--d',RINGS[r][0].join());if(r==='custom')b.className='any';b.setAttribute('aria-pressed',r===ring);b.setAttribute('aria-label',r);
@@ -864,11 +879,11 @@ function row(spec){const d=document.createElement('div');d.className='cd'+(spec.
     B.forEach((f,i)=>{const c=document.createElement('div');c.innerHTML=`<i></i><div class="bar2"><s></s><b></b></div><span>${f}</span>`;const bar=c.querySelector('.bar2'),iv=c.querySelector('i');
       const show=()=>{const v=cfg.eq[i],y=50-v/12*50;bar.lastChild.style.top=y+'%';const s2=bar.firstChild;s2.style.top=Math.min(50,y)+'%';s2.style.height=Math.abs(50-y)+'%';iv.textContent=(v>0?'+':'')+v};
       const go=e=>{const r=bar.getBoundingClientRect();let y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));cfg.eq[i]=Math.round((.5-y)*24);cfg.eqp='custom';show()};
-      bar.addEventListener('pointerdown',e=>{e.stopPropagation();bar.setPointerCapture(e.pointerId);go(e);const mv=ev=>go(ev),up=()=>{bar.removeEventListener('pointermove',mv);bar.removeEventListener('pointerup',up);saveCfg();hostSet('eq',cfg.eq)};bar.addEventListener('pointermove',mv);bar.addEventListener('pointerup',up)});show();g.append(c)})}
+      bar.addEventListener('pointerdown',e=>{e.stopPropagation();bar.setPointerCapture(e.pointerId);go(e);const mv=ev=>go(ev),up=()=>{bar.removeEventListener('pointermove',mv);bar.removeEventListener('pointerup',up);saveCfg();hostSet('eq',cfg.eq)};bar.addEventListener('pointermove',mv);bar.addEventListener('pointerup',up);bar.addEventListener('pointercancel',up)});show();g.append(c)})}
   else if(spec.type==='pad'){d.innerHTML=hd+'</div><div class="pad"><svg viewBox="0 0 400 230"><g fill="none" stroke="rgba(255,255,255,.22)" stroke-width="2"><rect x="140" y="20" width="120" height="190" rx="40"/><rect x="156" y="62" width="88" height="40" rx="10"/><rect x="156" y="140" width="88" height="34" rx="10"/></g><g fill="rgba(var(--c),.7)"><circle cx="134" cy="70" r="6"/><circle cx="266" cy="70" r="6"/><circle cx="134" cy="165" r="6"/><circle cx="266" cy="165" r="6"/></g><text x="200" y="14" fill="#8d939d" font-size="11" text-anchor="middle">▲</text></svg><b></b></div>';
     const pd=d.querySelector('.pad'),dot=pd.querySelector('b'),show=()=>{dot.style.left=50+cfg.bal[0]*40+'%';dot.style.top=50+cfg.bal[1]*40+'%'};
     const go=e=>{const r=pd.getBoundingClientRect();cfg.bal=[Math.max(-1,Math.min(1,((e.clientX-r.left)/r.width-.5)/.4)),Math.max(-1,Math.min(1,((e.clientY-r.top)/r.height-.5)/.4))].map(v=>Math.round(v*10)/10);cfg.focus='custom';show()};
-    pd.addEventListener('pointerdown',e=>{e.stopPropagation();pd.setPointerCapture(e.pointerId);go(e);const mv=ev=>go(ev),up=()=>{pd.removeEventListener('pointermove',mv);pd.removeEventListener('pointerup',up);saveCfg();hostSet('balance',cfg.bal)};pd.addEventListener('pointermove',mv);pd.addEventListener('pointerup',up)});show()}
+    pd.addEventListener('pointerdown',e=>{e.stopPropagation();pd.setPointerCapture(e.pointerId);go(e);const mv=ev=>go(ev),up=()=>{pd.removeEventListener('pointermove',mv);pd.removeEventListener('pointerup',up);saveCfg();hostSet('balance',cfg.bal)};pd.addEventListener('pointermove',mv);pd.addEventListener('pointerup',up);pd.addEventListener('pointercancel',up)});show()}
   else if(spec.type==='st'){const f=spec.f||(v=>v);d.innerHTML=hd+'<div class="stp"><button>−</button><b></b><button>+</button></div></div>';const[m,p2]=d.querySelectorAll('.stp button'),v=d.querySelector('.stp b'),show=()=>v.textContent=f(cfg[spec.k]);
     const step=k=>{cfg[spec.k]=Math.max(spec.min,Math.min(spec.max,+(cfg[spec.k]+k*spec.step).toFixed(2)));show();saveCfg();hostSet(spec.k,cfg[spec.k]);spec.on&&spec.on()};m.onclick=()=>step(-1);p2.onclick=()=>step(1);show()}
   else if(spec.type==='in'){d.innerHTML=hd+'</div>'+`<input class="inp" type="${spec.it||'text'}" placeholder="${tr(spec.ph||'')}">`;const i=d.querySelector('input');i.value=cfg[spec.k]||'';i.addEventListener('pointerdown',e=>e.stopPropagation());i.onchange=()=>{cfg[spec.k]=i.value;saveCfg()}}
@@ -894,7 +909,7 @@ function catRows(c){switch(c){
     {type:'st',k:'ox',t:['הזזה לצדדים','Move sideways'],min:-200,max:200,step:10,f:v=>v,w:1,on:()=>fit()},
     {type:'st',k:'oy',t:['הזזה למעלה ולמטה','Move up or down'],min:-200,max:200,step:10,f:v=>v,w:1,on:()=>fit()}]};
   case 'snd':return{m:[{type:'rs',k:'vol',t:['עוצמת מדיה','Media volume'],min:0,max:100},{type:'rs',k:'navvol',t:['עוצמת ניווט','Navigation'],min:0,max:100},
-    {type:'vis',t:['מנגן עכשיו','Now playing'],u:['שיר לדוגמה · אמן לדוגמה','Sample song · Sample artist'],w:1},
+    {type:'vis',t:['מנגן עכשיו','Now playing'],u:host?(NOW?[NOW.title+(NOW.artist?' · '+NOW.artist:''),NOW.title+(NOW.artist?' · '+NOW.artist:'')]:['לא מתנגן כרגע','Nothing playing']):['שיר לדוגמה · אמן לדוגמה','Sample song · Sample artist'],w:1},
     {type:'sg',k:'eqp',t:['סגנון צליל','Sound preset'],w:1,o:[['flat',['טבעי','Flat']],['bass',['בס','Bass']],['rock',['רוק','Rock']],['pop',['פופ','Pop']],['vocal',['קולות','Vocal']],['club',['מועדון','Club']]],set:v=>{cfg.eqp=v;cfg.eq=EQP[v].slice();saveCfg();hostSet('eq',cfg.eq);buildSet()}},
     {type:'eq',t:['אקולייזר 10 ערוצים','10-band equaliser'],u:['גוררים כל פס למעלה או למטה','Drag each band up or down'],w:1},
     {type:'pad',t:['מיקוד צליל ברכב','Sound focus'],u:['גוררים את הנקודה למקום שבו הצליל יתמקד','Drag the dot to where the sound should centre'],w:1},
@@ -905,13 +920,13 @@ function catRows(c){switch(c){
     {type:'rs',k:'startVol',t:['עוצמה בהדלקה','Start-up volume'],min:0,max:100},
     {type:'tg',k:'duck',t:['הנמכה בזמן ניווט','Lower music for navigation'],u:['המוזיקה יורדת כש־Waze מדבר','Music dips when Waze speaks']},
     {type:'tg',k:'beep',t:['צליל לחיצה','Touch sounds']}]};
-  case 'con':return{m:[{type:'tg',k:'wifi',t:['Wi‑Fi'],u:['מחובר: iPhone','Connected: iPhone']},{type:'tg',k:'bt',t:['בלוטות׳','Bluetooth'],u:['iPhone · מחובר','iPhone · connected']},
+  case 'con':return{m:[{type:'tg',k:'wifi',t:['Wi‑Fi'],u:host?undefined:['מחובר: iPhone','Connected: iPhone']},{type:'tg',k:'bt',t:['בלוטות׳','Bluetooth'],u:host?undefined:['iPhone · מחובר','iPhone · connected']},
     {type:'tg',k:'data',t:['סים / 4G','SIM / 4G']},{type:'tg',k:'hot',t:['נקודה חמה','Hotspot'],u:['שיתוף האינטרנט מהמסך','Share the unit\'s internet']},
     {type:'sg',k:'mirror',t:['שיקוף טלפון','Phone mirroring'],w:1,o:[['auto',['אוטומטי','Auto']],['carplay',['CarPlay']],['aa',['Android Auto']],['off',['כבוי','Off']]]}],
    a:[{type:'tg',k:'autoBt',t:['חיבור אוטומטי לטלפון','Auto-connect phone'],u:['מתחבר לבד כשנכנסים לרכב','Connects when you get in']},
     {type:'bt',t:['מכשירים מחוברים','Paired devices'],b:['ניהול','Manage'],act:()=>host&&host.open?host.open('bluetooth'):soon()},
     {type:'bt',t:['רשתות Wi‑Fi','Wi‑Fi networks'],b:['ניהול','Manage'],act:()=>host&&host.open?host.open('wifi'):soon()},
-    {type:'kv',t:['פרטי חיבור','Connection info'],rows:[[['אות סלולרי','Signal'],'4G · ▂▄▆_'],[['כתובת IP','IP'],'—']]}]};
+    {type:'kv',t:['פרטי חיבור','Connection info'],rows:[[['אות סלולרי','Signal'],host?'—':'4G · ▂▄▆_'],[['כתובת IP','IP'],'—']]}]};
   case 'drv':return{m:[{type:'tg',k:'alert',t:['התראת מהירות','Speed alert'],u:['המד מאדים וצפצוף קצר','Gauge turns red with a beep']},
     {type:'st',k:'alertV',t:['התראה מעל','Alert above'],min:30,max:200,step:5,f:v=>v+' '+T().unit},
     {type:'tg',k:'autoNav',t:['פתיחת Waze בתחילת נסיעה','Open Waze when driving starts']},
@@ -922,7 +937,7 @@ function catRows(c){switch(c){
     {type:'sg',k:'units',t:['יחידות','Units'],o:[['kmh',['קמ״ש','km/h']],['mph',['מייל','mph']]]}]};
   case 'car':return{m:[{type:'tg',k:'cam',t:['מצלמת רוורס','Reverse camera'],u:['נפתחת לבד בהילוך אחורי','Opens in reverse gear']},
     {type:'tg',k:'camLines',t:['קווי חניה','Parking guide lines']},
-    {type:'kv',t:['מצבר','Battery'],rows:[[['מתח עכשיו','Voltage'],'14.0V'],[['מצב','State'],['תקין · טוען','Good · charging']]]},
+    ...(host?[]:[{type:'kv',t:['מצבר','Battery'],rows:[[['מתח עכשיו','Voltage'],'14.0V'],[['מצב','State'],['תקין · טוען','Good · charging']]]}]),
     {type:'tg',k:'volt',t:['התראת מצבר חלש','Low battery alert']},
     {type:'swc',t:['בדיקת כפתורי ההגה','Steering wheel button test'],u:['לוחצים על כל כפתור בהגה, והוא יידלק כאן','Press each wheel button, it lights up here'],w:1},
     {type:'bt',t:['לימוד כפתורי ההגה','Learn wheel buttons'],u:['אם כפתור לא נדלק: לימוד מחדש בהגדרות היצרן','If one doesn\'t light: re-learn in factory settings'],b:['פתח','Open'],act:()=>host&&host.open?host.open('swc'):soon(),w:1}],
@@ -931,9 +946,9 @@ function catRows(c){switch(c){
     {type:'kv',t:['נתוני CAN','CAN data'],w:1,rows:[[['דגם','Model'],'VW-RZ-08 · 0039'],[['חיבור','Link'],['פעיל','Active']]]}]};
   case 'app':return{m:[{type:'sg',k:'navApp',t:['אפליקציית ניווט','Navigation app'],w:1,o:[['waze','Waze'],['gmaps','Google Maps'],['moovit','Moovit']]},
     {type:'sg',k:'musApp',t:['אפליקציית מוזיקה','Music app'],w:1,o:[['spotify','Spotify'],['ytm','YouTube Music'],['apple','Apple Music'],['local',['קבצים','Files']]]},
-    {type:'bt',t:['סדר האפליקציות בטבעת','Apps on the ring'],u:['בחירה וסידור של 7 האפליקציות','Choose and order the 7 apps'],b:['עריכה','Edit'],act:soon,w:1}],
+    {type:'bt',t:['סדר האפליקציות בטבעת','Apps on the ring'],u:['בחירה וסידור של 7 האפליקציות','Choose and order the 7 apps'],b:['עריכה','Edit'],act:()=>toast(tr(['בקרוב: בחירת האפליקציות בטבעת','Coming soon: choosing the ring apps'])),w:1}],
    a:[{type:'sg',k:'bootApp',t:['לפתוח בהדלקה','Open on start'],w:1,o:[['none',['כלום','Nothing']],['nav',['ניווט','Navigation']],['music',['מוזיקה','Music']]]},
-    {type:'bt',t:['כל האפליקציות','All apps'],b:['הצג','Show'],act:soon}]};
+    {type:'bt',t:['כל האפליקציות','All apps'],b:['הצג','Show'],act:()=>{const o=APPS.find(x=>x.k==='app');if(o){leaveApp();setTimeout(()=>enter(o),450)}}}]};
   case 'ast':return{m:[{type:'tg',k:'greet',t:['ברכת פתיחה','Welcome greeting']},
     {type:'bt',t:['קול הברכה','Greeting voice'],u:['אנגלית, קול נשי נעים','English, warm female voice'],b:['השמע דוגמה','Play sample'],act:()=>{const e=greeting(now(),TXT.en);speak(`${e.g}${cfg.name?', '+cfg.name:''}. ${e.w}. ${e.date}.`)}},
     {type:'in',k:'name',t:['איך לקרוא לך','What should I call you'],ph:['למשל: Boss','e.g. Boss'],u:['הברכה תגיד: Good morning, Boss','Greeting says: Good morning, Boss']},
@@ -944,19 +959,19 @@ function catRows(c){switch(c){
   case 'sec':return{m:[{type:'tg',k:'pin',t:['קוד לנעילת הגדרות','PIN for settings']},
     {type:'tg',k:'valet',t:['מצב ולט','Valet mode'],u:['מסתיר אנשי קשר, מיקומים ומוזיקה','Hides contacts, places and music']},
     {type:'tg',k:'guest',t:['מצב אורח','Guest mode'],u:['נהג אחר, בלי הנתונים שלך','Another driver, none of your data']},
-    {type:'bt',t:['ניקוי היסטוריה','Clear history'],u:['יעדים אחרונים ושירים','Recent places and songs'],b:['נקה','Clear'],act:()=>toast(tr(['ההיסטוריה נוקתה','History cleared']))}],a:[]};
+    {type:'bt',t:['ניקוי היסטוריה','Clear history'],u:['יעדים אחרונים ושירים','Recent places and songs'],b:['נקה','Clear'],act:()=>{try{localStorage.removeItem('lastTrip');localStorage.removeItem('park')}catch(e){}lastTrip=null;park=null;toast(tr(['ההיסטוריה נוקתה','History cleared']))}}],a:[]};
   case 'sys':return{m:[{type:'tg',k:'upd',t:['עדכונים אוטומטיים','Automatic updates'],u:['העיצוב מתעדכן לבד בכל הדלקה','Design updates itself on start']},
     {type:'bt',t:['בדיקת המכשיר','Unit check'],u:['בודק מה המכשיר מאפשר: אנשי קשר, רדיו, נתוני רכב','What the unit allows: contacts, radio, car data'],b:['בדוק','Check'],w:1,act:()=>{if(!host||!host.diag){toast(tr(['זמין במכשיר ברכב','Available on the car unit']));return}toast(tr(['בודק את המכשיר…','Checking the unit…']));Promise.resolve(host.diag()).then(d=>{DIAG=Array.isArray(d)?d:[];DIAG.unshift({name:'מסך',ok:true,info:`${(window.SCREEN||[innerWidth,innerHeight]).join('×')} · יחס ${devicePixelRatio} · קנה מידה ${K.toFixed(2)}`});buildSet()}).catch(()=>toast(tr(['הבדיקה נכשלה','The check failed'])))}},
     {type:'bt',t:['בדיקת הפס מעל אפליקציות','Test the bar over apps'],u:['הפס יופיע כאן ל־8 שניות','The bar appears here for 8 seconds'],b:['הצג','Show'],w:1,act:()=>host&&host.open?host.open('test-bar'):toast(tr(['זמין במכשיר ברכב','Available on the car unit']))},
     ...(DIAG?[{type:'kv',w:1,t:['תוצאות הבדיקה','Check results'],rows:DIAG.map(d=>[d.name,(d.ok?'✓ ':'✗ ')+d.info])}]:[]),
     {type:'bt',t:['בדיקת עדכונים','Check for updates'],b:['בדוק עכשיו','Check now'],act:()=>host&&host.update?host.update():toast(tr(['הגרסה עדכנית','You\'re up to date']))},
-    {type:'kv',t:['אחסון','Storage'],rows:[[['פנוי','Free'],'21.4 / 32 GB'],[['זיכרון','RAM'],'1.6 / 4 GB']]},
+    ...(host?[]:[{type:'kv',t:['אחסון','Storage'],rows:[[['פנוי','Free'],'21.4 / 32 GB'],[['זיכרון','RAM'],'1.6 / 4 GB']]}]),
     {type:'bt',t:['הגדרות המכשיר המקוריות','Original unit settings'],b:['פתח','Open'],act:()=>host&&host.open?host.open('android-settings'):soon()}],
    a:[{type:'tg',k:'backup',t:['גיבוי הגדרות לענן','Back up settings']},
     {type:'bt',t:['הפעלה מחדש של הממשק','Restart interface'],b:['הפעל מחדש','Restart'],act:()=>{leave();setTimeout(()=>$('re').click(),700)}},
-    {type:'bt',t:['איפוס הגדרות','Reset settings'],b:['אפס','Reset'],act:()=>{try{localStorage.removeItem('cfg')}catch(e){}toast(tr(['יאופס בהפעלה הבאה','Resets on next start']))}},
+    {type:'bt',t:['איפוס הגדרות','Reset settings'],b:['אפס','Reset'],act:()=>{try{localStorage.removeItem('cfg')}catch(e){}for(const k in cfg)delete cfg[k];Object.assign(cfg,JSON.parse(JSON.stringify(CFG0)));saveCfg();applyCfg();fit();tick();buildSet();toast(tr(['ההגדרות אופסו','Settings reset']))}},
     {type:'tg',k:'devMode',t:['מצב מפתחים','Developer mode']}]};
-  case 'inf':return{m:[{type:'kv',w:1,t:['Orbit Drive'],rows:[[['גרסה','Version'],'0.9'],[['מכשיר','Unit'],'TS10S · Unisoc UIS7862'],[['אנדרואיד','Android'],'13'],[['מסך','Screen'],'1280 × 720'],[['זיכרון','Memory'],'4GB RAM · 32GB'],[['מודל הרכב','Car model'],'Ddiaz Design, Sketchfab, CC BY-NC-SA']]}],a:[]}}}
+  case 'inf':return{m:[{type:'kv',w:1,t:['Orbit Drive'],rows:[[['גרסה','Version'],host?(HS.version?'1.'+HS.version+(HS.web?' · '+HS.web:''):'—'):'0.9'],[['מכשיר','Unit'],'TS10S · Unisoc UIS7862'],[['אנדרואיד','Android'],'13'],[['מסך','Screen'],'1280 × 720'],[['זיכרון','Memory'],'4GB RAM · 32GB'],[['מודל הרכב','Car model'],'Ddiaz Design, Sketchfab, CC BY-NC-SA']]}],a:[]}}}
 function buildSettings(){const p=$('setp'),H=lang==='he';p.style.direction=H?'rtl':'ltr';p.innerHTML=`<h1 style="${H?'right':'left'}:${H?210:40}px"><i></i>${tr(['הגדרות','Settings'])}</h1>`;
   const n=document.createElement('nav');n.className='sn';n.style[H?'right':'left']='28px';
   for(const[k,lab]of CATS){const b=document.createElement('button');b.innerHTML=`<svg viewBox="0 0 24 24">${ICO[k]}</svg>${tr(lab)}`;b.setAttribute('aria-pressed',k===cat);b.onclick=()=>{cat=k;buildSettings()};n.append(b)}
@@ -971,7 +986,7 @@ function dial(spec){const d=document.createElement('div');d.className='cd dl';co
   const el=d.querySelector('.dlv'),pa=d.querySelector('.pa'),kn=d.querySelector('.kn'),vb=d.querySelector('b');
   const show=()=>{const k=(cfg[spec.k]-spec.min)/(spec.max-spec.min),a=A0+SW*Math.max(.001,k);pa.setAttribute('d',arc(A0,a));const[x,y]=pt(a);kn.setAttribute('cx',x);kn.setAttribute('cy',y);vb.textContent=f(cfg[spec.k])};
   const go=e=>{const r=el.getBoundingClientRect();let a=Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI;a=((a-A0)%360+360)%360;if(a>SW)a=a>SW+45?0:SW;cfg[spec.k]=Math.round(spec.min+a/SW*(spec.max-spec.min));show();spec.on&&spec.on()};
-  el.addEventListener('pointerdown',e=>{e.stopPropagation();el.setPointerCapture(e.pointerId);go(e);const mv=ev=>go(ev),up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);saveCfg();hostSet(spec.k,cfg[spec.k])};el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up)});show();return d}
+  el.addEventListener('pointerdown',e=>{e.stopPropagation();el.setPointerCapture(e.pointerId);go(e);const mv=ev=>go(ev),up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);saveCfg();hostSet(spec.k,cfg[spec.k])};el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)});show();return d}
 function buildSettingsB(){const p=$('setp'),H=lang==='he';p.style.direction=H?'rtl':'ltr';p.innerHTML=`<h1 style="${H?'right':'left'}:${H?210:40}px"><i></i>${tr(['הגדרות','Settings'])}</h1>`;
   const o=document.createElement('div');o.className='orb';o.style[H?'right':'left']='20px';o.style.direction='ltr';
   const n=CATS.length,ci=CATS.findIndex(c=>c[0]===cat);let ring='';for(let i=0;i<72;i++){const a=i/72*Math.PI*2;ring+=`<line x1="${300+262*Math.cos(a)}" y1="${300+262*Math.sin(a)}" x2="${300+(i%6?270:276)*Math.cos(a)}" y2="${300+(i%6?270:276)*Math.sin(a)}" stroke="rgba(255,255,255,${i%6?.12:.3})" stroke-width="1.5"/>`}
@@ -1011,13 +1026,13 @@ function buildMusic(){const p=$('musp'),L=lang==='he';const n=tname(song);const 
    <div class="src">${[['spotify','Spotify'],['apple','Apple Music'],['ytm','YouTube Music'],['bt',['בלוטות׳','Bluetooth']],['usb',['קבצים','Files']]].map(([k,l])=>`<button data-s="${k}" aria-pressed="${k===act}">${tr(l)}</button>`).join('')}</div>
    ${NOW&&NOW.queue&&NOW.queue.length?`<div class="q"><h4>${tr(['הבא בתור','UP NEXT'])}</h4>${NOW.queue.slice(0,3).map(q=>`<button data-q="${q.id}"><i style="background:${q.art?`url(${q.art}) center/cover`:art(q.title.length*37%360)}"></i><div><b>${q.title}</b><span>${q.artist||''}</span></div></button>`).join('')}</div>`:''}${NOW||host?'':`<div class="q"><h4>${tr(['הבא בתור','UP NEXT'])}</h4>${[1,2,3].map(k=>{const i=(song+k)%5,m=tname(i);return`<button data-i="${i}"><i style="background:${artOf(i)}"></i><div><b>${m[0]}</b><span>${m[1]}</span></div><em>${fmt(TRK[i].d)}</em></button>`}).join('')}</div>`}</div>`;
   const go=i=>{if(host&&host.media){host.media(i===(song+1)%5?'next':'prev');return}song=i;pos=0;play=true;music();buildMusic()};
-  $('mplay').onclick=()=>{play=!play;if(host&&host.media)host.media(play?'play':'pause');music();buildMusic()};$('mnext').onclick=()=>go(shuf?(song+2+Math.floor(Math.random()*3))%5:(song+1)%5);$('mprev').onclick=()=>pos*TRK[song%5].d>4?(pos=0):go((song+4)%5);
-  if($('mnotif'))$('mnotif').onclick=()=>host.open('notif');$('mshuf').onclick=()=>{shuf=!shuf;buildMusic()};$('mrep').onclick=()=>{rep=!rep;buildMusic()};
+  $('mplay').onclick=()=>{play=!play;if(host&&host.media)host.media(play?'play':'pause');music();buildMusic()};if(host&&host.media){$('mnext').onclick=()=>host.media('next');$('mprev').onclick=()=>host.media('prev')}else{$('mnext').onclick=()=>go(shuf?(song+2+Math.floor(Math.random()*3))%5:(song+1)%5);$('mprev').onclick=()=>pos*TRK[song%5].d>4?(pos=0):go((song+4)%5)}
+  if($('mnotif'))$('mnotif').onclick=()=>host.open('notif');$('mshuf').onclick=()=>{shuf=!shuf;if(host&&host.media)host.media('shuffle',shuf?'on':'off');buildMusic()};$('mrep').onclick=()=>{rep=!rep;if(host&&host.media)host.media('repeat',rep?'on':'off');buildMusic()};
   p.querySelectorAll('.src button').forEach(b=>b.onclick=()=>{msrc=b.dataset.s;if(host&&host.media)host.media('source',msrc);buildMusic()});
   p.querySelectorAll('.q button[data-i]').forEach(b=>b.onclick=()=>go(+b.dataset.i));p.querySelectorAll('.q button[data-q]').forEach(b=>b.onclick=()=>host&&host.media&&host.media('queue',b.dataset.q));
   const drag=(el,at)=>el.addEventListener('pointerdown',e=>{const f0=at(e);if(f0==null)return;e.stopPropagation();el.setPointerCapture(e.pointerId);seeking=true;el.classList.add('drag');pos=f0;
     const mv=ev=>{const f=at(ev,true);if(f!=null)pos=f},up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);el.classList.remove('drag');seeking=false;if(host&&host.media)host.media('seek',pos)};
-    el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)});
+    el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('pointercancel',up)});
   const skb=$('skb');drag(skb,ev=>{const r=skb.getBoundingClientRect();return Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width))});
   const mo=p.querySelector('.mo');drag(mo,(ev,moving)=>{const r=mo.getBoundingClientRect(),x=ev.clientX-r.left-r.width/2,y=ev.clientY-r.top-r.height/2,d=Math.hypot(x,y)/r.width*600;if(!moving&&(d<160||d>250))return null;let a=Math.atan2(y,x)+Math.PI/2;if(a<0)a+=TAU;return a/TAU})}
 function musFrame(t,dt){if(!cur||cur.k!=='mus')return;const p=$('musp'),cv=p.querySelector('.mo canvas');if(!cv)return;const g=cv.getContext('2d'),W=1200,C=600,dur=curDur();
@@ -1057,13 +1072,14 @@ let PPL=[['אמא','Mom','050-1234567',1],['אבא','Dad','052-2345678',1],['נ�
  ['ליאור','Lior','054-7878787'],['מאיה','Maya','053-8989898'],['מיכאל','Michael','050-9090909'],['נדב','Nadav','052-1010101'],['סהר','Sahar','054-2020202'],['עומר','Omer','050-3030303'],['פז','Paz','053-4040404'],['צליל','Tslil','058-5050505'],
  ['קרן','Keren','050-6060606'],['רון','Ron','052-7070707'],['רותם','Rotem','054-8080808'],['שירה','Shira','050-7890123'],['שחר','Shachar','053-9191919'],['תום','Tom','050-9292929'],['תמר','Tamar','052-9393939'],['פיצה בעיר','Pizza Place','03-5551000'],['ביטוח','Insurance','*2800'],['גרר','Towing','*5800']];
 let REC=[[2,'out','14:32'],[0,'in','12:10'],[5,'miss','09:47'],[3,'out',['אתמול','Yesterday']],[1,'in',['אתמול','Yesterday']],[19,'miss',['שישי','Friday']],[4,'out',['שישי','Friday']],[22,'in',['חמישי','Thursday']],[11,'out',['רביעי','Wednesday']]];
-window.setContacts=list=>{PPL=list.map(x=>[x.name,x.name,x.number,x.fav?1:0]);if(cur&&cur.k==='tel')buildPhone()};
-const tail=n=>String(n).replace(/\D/g,'').slice(-9);window.setRecents=list=>{REC=list.map(x=>{let i=PPL.findIndex(p=>tail(p[2])===tail(x.number));if(i<0){PPL.push([x.name||x.number,x.name||x.number,x.number,0]);i=PPL.length-1}return[i,x.type,x.time]});if(cur&&cur.k==='tel')buildPhone()};
+window.setContacts=list=>{if(!Array.isArray(list))return;const oldRec=REC.map(r=>({number:(PPL[r[0]]||[])[2],name:(PPL[r[0]]||[])[4]?'':(PPL[r[0]]||[])[0],type:r[1],time:r[2]}));PPL=list.filter(x=>x&&x.number).map(x=>{const nm=clean(x.name||x.number);return[nm,nm,clean(x.number),x.fav?1:0]});if(oldRec.length&&window.setRecents){REC=[];setRecents(oldRec.filter(r=>r.number))}if(cur&&cur.k==='tel')buildPhone()};
+const tail=n=>String(n).replace(/\D/g,'').slice(-9);window.setRecents=list=>{if(!Array.isArray(list))return;REC=list.filter(x=>x&&x.number).map(x=>{let i=PPL.findIndex(p=>tail(p[2])===tail(x.number));if(i<0){const nm=clean(x.name||x.number);PPL.push([nm,nm,clean(x.number),0,1]);i=PPL.length-1}return[i,clean(x.type),clean(x.time)]});if(cur&&cur.k==='tel')buildPhone()};
 let ptab='rec',dnum='',pjump='';
 /* what the car app is allowed to see (sent by the app); in the car no demo data is ever shown */
 let HS={};window.setHostState=o=>{HS=o||{};if(cur&&cur.k==='tel')buildPhone();if(cur&&cur.k==='mus')buildMusic();music()};
 if(host){PPL=[];REC=[];play=false;pos=0}
-const pnm=i=>PPL[i][lang==='he'?0:1];
+const pnm=i=>(PPL[i]||['',''])[lang==='he'?0:1]||'';
+if(host)ui.classList.add('unit');
 const avc=i=>AVC[i%AVC.length];
 const T9={2:'abcאבג',3:'defדהו',4:'ghiזחט',5:'jklיכל',6:'mnoמנס',7:'pqrsעפצ',8:'tuvקרש',9:'wxyzת'};
 function callTo(i,num){const n=i!=null?PPL[i][2]:num;if(!n)return;if(host&&host.call)host.call(n);else showCall(i!=null?pnm(i):n,n)}
@@ -1082,10 +1098,10 @@ function buildPhone(){const p=$('scrp'),L=lang==='he';let favI=PPL.map((x,i)=>i)
     ls0.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>host.open(b.dataset.h));p.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ptab=b.dataset.t;buildPhone()});return}
   const ls=p.querySelector('.ls'),row=i=>`<div class="it" data-row="${i}"><div class="av" style="background:${avc(i)}">${pnm(i)[0]}</div><div><b>${pnm(i)}</b><span style="direction:ltr;display:inline-block">${PPL[i][2]}</span></div><button class="cb" data-i="${i}">${svg('call')}</button></div>`;
   if(ptab==='rec')ls.innerHTML=REC.map(([i,k,tm])=>`<div class="it"><div class="av" style="background:${avc(i)}">${pnm(i)[0]}</div><div><b>${pnm(i)}</b><span class="${k==='miss'?'miss':''}">${{in:'↙',out:'↗',miss:'↙'}[k]} ${tr({in:['נכנסת','Incoming'],out:['יוצאת','Outgoing'],miss:['לא נענתה','Missed']}[k])} · ${tr(tm)}</span></div><button class="cb" data-i="${i}">${svg('call')}</button></div>`).join('');
-  else if(ptab==='ppl'){const ord=PPL.map((x,i)=>i).sort((a,b)=>pnm(a).localeCompare(pnm(b),L?'he':'en'));let last='',h='';for(const i of ord){const f=pnm(i)[0];if(f!==last){h+=`<div class="lt" data-l="${f}">${f}</div>`;last=f}h+=row(i)}
+  else if(ptab==='ppl'){const ord=PPL.map((x,i)=>i).filter(i=>!PPL[i][4]).sort((a,b)=>pnm(a).localeCompare(pnm(b),L?'he':'en'));let last='',h='';for(const i of ord){const f=pnm(i)[0];if(f!==last){h+=`<div class="lt" data-l="${f}">${f}</div>`;last=f}h+=row(i)}
     ls.innerHTML=h;ls.style.paddingInlineEnd='46px';const idx=document.createElement('div');idx.className='idx';idx.style[L?'left':'right']='6px';idx.innerHTML=[...new Set(ord.map(i=>pnm(i)[0]))].map(l=>`<button>${l}</button>`).join('');p.querySelector('.pn').append(idx);
     idx.querySelectorAll('button').forEach(b=>b.onclick=()=>{const t=ls.querySelector(`.lt[data-l="${b.textContent}"]`);if(t)ls.scrollTo({top:t.offsetTop-8,behavior:'smooth'})});
-    const cnt=document.createElement('div');cnt.className='cnt';cnt.textContent=PPL.length+tr([' אנשי קשר',' contacts']);ls.prepend(cnt)}
+    const cnt=document.createElement('div');cnt.className='cnt';cnt.textContent=PPL.filter(x=>!x[4]).length+tr([' אנשי קשר',' contacts']);ls.prepend(cnt)}
   else{ls.innerHTML=`<div class="num">${dnum||'<span>'+tr(['הקלד מספר','Enter a number'])+'</span>'}</div><div class="kx"><button data-d="*">*</button><button data-d="#">#</button><button data-del>${svg('del')}</button></div><div class="mt"></div>`;
     const mt=ls.querySelector('.mt');mt.innerHTML=matches(dnum).map(row).join('')||(dnum?'':`<div class="hint">${tr(['אפשר להקליד גם אותיות של שם, כמו בטלפון ישן','You can spell names, old-phone style'])}</div>`);
     ls.querySelector('[data-del]').onclick=()=>{dnum=dnum.slice(0,-1);buildPhone()}}
@@ -1098,7 +1114,7 @@ function buildPhoneSoft(){const ls=$('scrp').querySelector('.ls');if(!ls||ptab!=
 const STN=[[91.8,'גלגלצ','Galgalatz'],[96.6,'גלי צה״ל','Galei Tsahal'],[95.5,'כאן ב','Kan Bet'],[99,'eco99fm','eco99fm'],[102,'102FM','102FM'],[103,'103FM','103FM']];
 let fm=91.8,rplay=true,band='fm';
 const stName=f=>{const s2=STN.find(x=>Math.abs(x[0]-f)<.05);return s2?s2[lang==='he'?1:2]:''};
-function tune(f){fm=Math.round(Math.max(87.5,Math.min(108,f))*10)/10;if(host&&host.radio)host.radio('tune',fm);const p=$('scrp');if(cur&&cur.k==='rad'){p.querySelector('.fq b').textContent=fm.toFixed(1);p.querySelector('.fq em').textContent=stName(fm)||' ';p.querySelectorAll('.pr button').forEach(b=>b.setAttribute('aria-pressed',Math.abs(+b.dataset.f-fm)<.05));const h=p.querySelector('.mi h2');if(h)h.textContent=stName(fm)||fm.toFixed(1)+' FM'}}
+function tune(f){fm=Math.round(Math.max(87.5,Math.min(108,f))*10)/10;if(host&&host.radio){clearTimeout(tune.h);tune.h=setTimeout(()=>host.radio('tune',fm),300)}const p=$('scrp');if(cur&&cur.k==='rad'){p.querySelector('.fq b').textContent=fm.toFixed(1);p.querySelector('.fq em').textContent=stName(fm)||' ';p.querySelectorAll('.pr button').forEach(b=>b.setAttribute('aria-pressed',Math.abs(+b.dataset.f-fm)<.05));const h=p.querySelector('.mi h2');if(h)h.textContent=stName(fm)||fm.toFixed(1)+' FM'}}
 function buildRadio(){const p=$('scrp'),L=lang==='he';
   p.innerHTML=hdr(['רדיו','Radio'])+`<div class="rd"><canvas width="1200" height="1200"></canvas><div class="fq"><b>${fm.toFixed(1)}</b><span>${band==='fm'?'FM · MHz':'AM · kHz'}</span><em>${stName(fm)||'&nbsp;'}</em></div></div>
   <div class="mi" style="${side()};direction:${L?'rtl':'ltr'}"><span class="chip">${tr(['רדיו FM · סטריאו','FM radio · Stereo'])}</span><h2>${stName(fm)||fm.toFixed(1)+' FM'}</h2><div class="ar">${tr(['מגדירים תחנה בסיבוב הטבעת','Turn the ring to tune'])}</div>
@@ -1107,9 +1123,9 @@ function buildRadio(){const p=$('scrp'),L=lang==='he';
    ${host?`<button class="bt" id="rown" style="margin-top:14px">${tr(['פתח את הרדיו של המכשיר','Open the unit\'s radio'])}</button>`:''}<div class="rdi"><span class="chip">${tr(['קליטה חזקה','Strong signal'])}</span><span class="chip">RDS</span><span class="chip">${tr(['מעבר אוטומטי לתדר חזק','Auto best frequency'])}</span></div></div>`;
   p.querySelectorAll('.mc button svg').forEach(v=>{if(!v.closest('.big'))v.style.cssText=''});
   const seek=d=>{const sorted=STN.map(x=>x[0]).sort((a,b)=>a-b);const n=d>0?sorted.find(f=>f>fm+.05)??sorted[0]:[...sorted].reverse().find(f=>f<fm-.05)??sorted[sorted.length-1];tune(n)};
-  if($('rown'))$('rown').onclick=()=>host.radio('open');$('rsb').onclick=()=>seek(-1);$('rsf').onclick=()=>seek(1);$('rdn').onclick=()=>tune(fm-.1);$('rup').onclick=()=>tune(fm+.1);$('rpl').onclick=()=>{rplay=!rplay;buildRadio()};
+  if($('rown'))$('rown').onclick=()=>host.radio('open');$('rsb').onclick=()=>seek(-1);$('rsf').onclick=()=>seek(1);$('rdn').onclick=()=>tune(fm-.1);$('rup').onclick=()=>tune(fm+.1);$('rpl').onclick=()=>{rplay=!rplay;if(host&&host.radio)host.radio(rplay?'play':'pause');buildRadio()};
   p.querySelectorAll('.pr button').forEach(b=>b.onclick=()=>tune(+b.dataset.f));
-  const rd=p.querySelector('.rd');rd.addEventListener('pointerdown',e=>{e.stopPropagation();rd.setPointerCapture(e.pointerId);const go=ev=>{const r=rd.getBoundingClientRect();let a=Math.atan2(ev.clientY-r.top-r.height/2,ev.clientX-r.left-r.width/2)*180/Math.PI;a=((a-135)%360+360)%360;if(a>270)return;tune(87.5+a/270*20.5)};go(e);const mv=ev=>go(ev),up=()=>{rd.removeEventListener('pointermove',mv);rd.removeEventListener('pointerup',up)};rd.addEventListener('pointermove',mv);rd.addEventListener('pointerup',up)})}
+  const rd=p.querySelector('.rd');rd.addEventListener('pointerdown',e=>{e.stopPropagation();rd.setPointerCapture(e.pointerId);const go=ev=>{const r=rd.getBoundingClientRect();let a=Math.atan2(ev.clientY-r.top-r.height/2,ev.clientX-r.left-r.width/2)*180/Math.PI;a=((a-135)%360+360)%360;if(a>270)return;tune(87.5+a/270*20.5)};go(e);const mv=ev=>go(ev),up=()=>{rd.removeEventListener('pointermove',mv);rd.removeEventListener('pointerup',up)};rd.addEventListener('pointermove',mv);rd.addEventListener('pointerup',up);rd.addEventListener('pointercancel',up)})}
 function radFrame(t){const cv=$('scrp').querySelector('.rd canvas');if(!cv)return;const g=cv.getContext('2d'),C=600;g.clearRect(0,0,1200,1200);g.save();g.translate(C,C);const A0=Math.PI*.75,SW=Math.PI*1.5,k=(fm-87.5)/20.5,a=A0+SW*k;
   for(let i=0;i<=205;i++){const t2=A0+SW*i/205,maj=i%20===0,mid=i%10===0,r0=maj?420:mid?432:440;g.strokeStyle=t2<=a?c(B,maj?1:.7):`rgba(255,255,255,${maj?.6:mid?.35:.16})`;g.lineWidth=maj?4:2;g.beginPath();g.moveTo(Math.cos(t2)*r0,Math.sin(t2)*r0);g.lineTo(Math.cos(t2)*456,Math.sin(t2)*456);g.stroke()}
   g.font='600 30px "Segoe UI",Roboto,Arial';g.textAlign='center';g.textBaseline='middle';for(let f=88;f<=108;f+=4){const t2=A0+SW*(f-87.5)/20.5;g.fillStyle='rgba(220,224,230,.7)';g.fillText(f,Math.cos(t2)*380,Math.sin(t2)*380)}
@@ -1127,7 +1143,7 @@ let DEV=[{id:'com.waze',name:'Waze',c:'#33ccff',g:'nav'},{id:'com.spotify.music'
  {id:'com.ts.music',name:'Music Player',c:'#ff4f7a',g:'mus',system:1},{id:'com.ts.video',name:'Video',c:'#9a5cff',g:'yt',system:1},{id:'com.ts.files',name:'File Manager',c:'#f0b429',g:'fld',system:1},{id:'com.ts.avm',name:'Camera',c:'#8a8f99',g:'cam',system:1},
  {id:'com.ts.gallery',name:'Gallery',c:'#2ab3d6',g:'wx',system:1},{id:'com.ts.carsetting',name:'Car Settings',c:'#9aa0aa',g:'car',system:1},{id:'com.android.settings',name:'Android Settings',c:'#6b7280',g:'set',system:1},{id:'com.ts.eq',name:'Equalizer',c:'#e0475b',g:'snd2',system:1}];
 SV.snd2='<path d="M6 4v16M12 4v16M18 4v16"/><circle cx="6" cy="14" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="18" cy="16" r="2"/>';
-if(host)DEV=[];window.setApps=list=>{DEV=list.map(a=>({id:a.id,name:a.name,icon:a.icon,system:a.system}));if(cur&&cur.k==='app')buildAll()};
+if(host)DEV=[];window.setApps=list=>{if(!Array.isArray(list))return;DEV=list.filter(a=>a&&a.id).map(a=>({id:clean(a.id),name:clean(a.name||a.id),icon:imgOk(a.icon),system:!!a.system}));if(cur&&cur.k==='app')buildAll()};
 let aflt='all';
 function appIcon(a){if(a.icon)return`<img src="${a.icon}" alt="">`;if(a.g)return`<div class="gl" style="--g:${a.c}">${svg(a.g)}</div>`;return`<div class="gl" style="--g:${AVC[a.name.length%AVC.length]}"><b style="font-size:26px">${a.name[0]}</b></div>`}
 function launch(a){if(host&&host.launch)host.launch(a.id);else openExt(a.id,a.name)}
@@ -1135,9 +1151,9 @@ function buildAll(){const p=$('scrp'),L=lang==='he';const dl=DEV.filter(a=>!a.sy
   const sec=(t,arr,ours)=>arr.length?`<div class="as">${tr(t)}<span>${arr.length}</span></div>`+arr.map((a,i)=>ours?`<button data-o="${a[3]}" class="mine"><div class="ic">${svg(a[0])}</div><span>${L?a[1]:a[2]}</span></button>`:`<button data-a="${DEV.indexOf(a)}"><div class="ic">${appIcon(a)}</div><span>${a.name}</span>${a.system?'':'<em>'+tr(['הורדת','Yours'])+'</em>'}</button>`).join(''):'';
   p.innerHTML=hdr(['כל האפליקציות','All apps'])+`<div class="af" style="${L?'left':'right'}:60px">${[['all',['הכול','All']],['dl',['שהורדתי','Downloaded']],['sys',['של המכשיר','Built-in']]].map(([k,l])=>`<button data-f="${k}" aria-pressed="${k===aflt}">${tr(l)}</button>`).join('')}</div>
    <div class="ag" style="direction:${L?'rtl':'ltr'}">${aflt==='all'?sec(['המערכת שלנו','Orbit'],OURS,1):''}${aflt!=='sys'?sec(['אפליקציות שהורדת','Apps you installed'],dl):''}${aflt!=='dl'?sec(['הגיעו עם המכשיר','Came with the unit'],sys):''}</div>
-   <div class="ahint">${tr(['לחיצה ארוכה על אפליקציה מוסיפה אותה לטבעת במסך הבית','Long-press an app to put it on the home ring'])}</div>`;
+   `;
   p.querySelectorAll('.af button').forEach(b=>b.onclick=()=>{aflt=b.dataset.f;buildAll()});
-  p.querySelectorAll('.ag button').forEach(b=>{let lp=0,t0;b.onpointerdown=()=>{lp=0;t0=setTimeout(()=>{lp=1;b.classList.add('lp');toast(tr(['נוסף לטבעת: ','Added to the ring: '])+b.querySelector('span').textContent)},600)};b.onpointerup=b.onpointerleave=()=>clearTimeout(t0);
+  p.querySelectorAll('.ag button').forEach(b=>{let lp=0,t0;b.onpointerdown=()=>{lp=0;t0=0};b.onpointerup=b.onpointerleave=()=>clearTimeout(t0);
     b.onclick=()=>{if(lp)return;if(b.dataset.o){const o=APPS.find(x=>x.k===b.dataset.o.slice(1));leave();setTimeout(()=>enter(o),720)}else launch(DEV[+b.dataset.a])}})}
 
 /* ---------- external app (Waze, CarPlay, …) with our bottom bar ---------- */
@@ -1171,10 +1187,11 @@ if(DOCK){document.documentElement.style.background=document.body.style.backgroun
 function burst(x,y,inward){for(const cl of inward?['in']:['','b2','sw']){const e=document.createElement('div');e.className='bw '+cl;e.style.left=x+'px';e.style.top=y+'px';ui.append(e);setTimeout(()=>e.remove(),900)}}
 /* ---------- control centre ---------- */
 let trip=null,lastTrip=null,park=null;try{lastTrip=JSON.parse(localStorage.lastTrip||'null');park=JSON.parse(localStorage.park||'null')}catch(e){}
+if(!(lastTrip&&isFinite(lastTrip.km)&&isFinite(lastTrip.avg)&&isFinite(lastTrip.max)&&isFinite(lastTrip.t)))lastTrip=null;if(!(park&&isFinite(park.lat)&&isFinite(park.lon)&&isFinite(park.at)))park=null;
 Object.assign(SV,{wifi:'<path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1"/>',bt:'<path d="M7 7l10 10-5 4V3l5 4L7 17"/>',dnd:'<circle cx="12" cy="12" r="9"/><path d="M7.5 12h9"/>',moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',hot:'<circle cx="12" cy="12" r="2"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>',valet:'<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',pin:'<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>'});
 if(!('dnd' in cfg))cfg.dnd=false;
 function buildCC(){const c=$('cc'),L=lang==='he';c.className=(c.classList.contains('on')?'on ':'')+(L?'':'en');const d=now();
-  const tiles=[['wifi','wifi',['Wi‑Fi','Wi‑Fi'],['iPhone','iPhone']],['bt','bt',['בלוטות׳','Bluetooth'],['iPhone','iPhone']],['dnd','dnd',['נא לא להפריע','Do not disturb'],['רק שיחות חשובות','Important calls only']],['nightOn','moon',['מצב לילה','Night mode'],[cfg.night==='auto'?'אוטומטי':'',cfg.night==='auto'?'Auto':'']],['hot','hot',['נקודה חמה','Hotspot'],['','']],['valet','valet',['מצב ולט','Valet mode'],['מסתיר נתונים אישיים','Hides personal data']]];
+  const tiles=[['wifi','wifi',['Wi‑Fi','Wi‑Fi'],host?['','']:['iPhone','iPhone']],['bt','bt',['בלוטות׳','Bluetooth'],host?['','']:['iPhone','iPhone']],['dnd','dnd',['נא לא להפריע','Do not disturb'],['רק שיחות חשובות','Important calls only']],['nightOn','moon',['מצב לילה','Night mode'],[cfg.night==='auto'?'אוטומטי':'',cfg.night==='auto'?'Auto':'']],['hot','hot',['נקודה חמה','Hotspot'],['','']],['valet','valet',['מצב ולט','Valet mode'],['מסתיר נתונים אישיים','Hides personal data']]];
   const pv=k=>k==='nightOn'?cfg.night==='on':!!cfg[k];
   const mins=lastTrip?Math.round(lastTrip.t/60):0,ago=park?Math.round((Date.now()-park.at)/60000):0;
   c.innerHTML=`<h3>${d.toLocaleTimeString(T().locale,{hour:'2-digit',minute:'2-digit',hour12:!cfg.clock24})}<span>${d.toLocaleDateString(T().locale,{weekday:'long',day:'numeric',month:'long'})}</span></h3>
@@ -1185,7 +1202,7 @@ function buildCC(){const c=$('cc'),L=lang==='he';c.className=(c.classList.contai
    <div id="ccx"></div>`;
   c.querySelectorAll('.ct button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='nightOn')cfg.night=cfg.night==='on'?'auto':'on';else cfg[k]=!cfg[k];saveCfg();hostSet(k==='nightOn'?'night':k,k==='nightOn'?cfg.night:cfg[k]);buildCC()});
   c.querySelectorAll('.big').forEach(el=>{const k=el.dataset.s,show=()=>{const v=cfg[k],f=el.querySelector('s');f.style.cssText=L?`right:0;width:${v}%`:`left:0;width:${v}%`;el.querySelector('i').textContent=v+'%'};show();
-    el.addEventListener('pointerdown',e=>{e.stopPropagation();el.setPointerCapture(e.pointerId);const go=ev=>{const r=el.getBoundingClientRect();let x=(ev.clientX-r.left)/r.width;if(L)x=1-x;cfg[k]=Math.round(Math.max(k==='bright'?10:0,Math.min(100,x*100)));show();if(k==='bright')applyCfg();else{VOL.v=Math.round(cfg.vol/100*VOL.max);if(!host)showVol()}};go(e);const mv=ev=>go(ev),up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);saveCfg();hostSet(k==='bright'?'brightness':'vol',cfg[k])};el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up)})});
+    el.addEventListener('pointerdown',e=>{e.stopPropagation();el.setPointerCapture(e.pointerId);const go=ev=>{const r=el.getBoundingClientRect();let x=(ev.clientX-r.left)/r.width;if(L)x=1-x;cfg[k]=Math.round(Math.max(k==='bright'?10:0,Math.min(100,x*100)));show();if(k==='bright')applyCfg();else{VOL.v=Math.round(cfg.vol/100*VOL.max);if(!host)showVol()}};go(e);const mv=ev=>go(ev),up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);saveCfg();hostSet(k==='bright'?'brightness':'vol',cfg[k])};el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)})});
   const n=$('ccnav');if(n)n.onclick=()=>{if(host&&host.navTo)host.navTo(park.lat,park.lon);else toast(tr(['ייפתח Waze עם המיקום של הרכב','Waze opens with your car\'s location']))};
   $('ccx').onclick=()=>openCC(false)}
 function openCC(on){if(on)buildCC();$('cc').classList.toggle('on',on)}
@@ -1199,7 +1216,7 @@ $('cch').onclick=()=>openCC(true);
 $('cc').addEventListener('pointerdown',e=>{e.stopPropagation();const y0=e.clientY;const up=ev=>{removeEventListener('pointerup',up);if(y0-ev.clientY>60)openCC(false)};addEventListener('pointerup',up)});
 /* trips: measured from the real speed, summary when the car stops, parking spot saved */
 function tripTick(dt){if(drive){if(!trip)trip={km:0,t:0,max:0};trip.km+=speed*dt/3600;trip.t+=dt;trip.max=Math.max(trip.max,speed)}}
-function tripEnd(){if(!trip||trip.t<60){trip=null;return}lastTrip={...trip,avg:trip.km/(trip.t/3600),at:Date.now()};park={at:Date.now(),lat:live.lat,lon:live.lon};trip=null;try{localStorage.lastTrip=JSON.stringify(lastTrip);localStorage.park=JSON.stringify(park)}catch(e){}
+function tripEnd(){if(!trip||trip.t<60){trip=null;return}lastTrip={...trip,avg:trip.km/(trip.t/3600),at:Date.now()};park=isFinite(live.lat)&&isFinite(live.lon)?{at:Date.now(),lat:live.lat,lon:live.lon}:park;trip=null;try{localStorage.lastTrip=JSON.stringify(lastTrip);localStorage.park=JSON.stringify(park)}catch(e){}
   const c=$('trip');c.innerHTML=`<b>${tr(['הנסיעה הסתיימה','Trip complete'])}</b><div><i>${lastTrip.km.toFixed(1)}</i><span>${tr(['ק״מ','km'])}</span></div><div><i>${Math.round(lastTrip.t/60)}</i><span>${tr(['דקות','min'])}</span></div><div><i>${Math.round(lastTrip.avg)}</i><span>${tr(['ממוצע','avg'])}</span></div><div><i>${Math.round(lastTrip.max)}</i><span>${tr(['מקסימום','top'])}</span></div>`;c.classList.add('on');setTimeout(()=>c.classList.remove('on'),12000)}
 /* volume: the car app reports every change (steering wheel, unit buttons, our bar); here it is shown as "11 / 20" */
 let VOL={v:Math.round((cfg.vol||60)/100*20),max:20};
@@ -1208,7 +1225,7 @@ function showVol(){const o=$('vosd'),L=lang==='he',max=Math.max(1,VOL.max),n=Mat
   o.innerHTML=`<div class="vh">${svg(VOL.v===0?'vm':'vp')}<div class="vl">${VOL.v===0?tr(['מושתק','Muted']):tr(['עוצמת קול','Volume'])}</div><div class="vn"><b>${VOL.v}</b><span>/ ${max}</span></div></div><div class="vs">${Array.from({length:n},(_,i)=>`<i class="${i<lit?'on':''}"></i>`).join('')}</div>`;
   const on=o.querySelectorAll('.vs i.on');if(on.length)on[on.length-1].style.background='rgb(var(--l))';
   o.classList.add('on');clearTimeout(showVol.h);showVol.h=setTimeout(()=>o.classList.remove('on'),1800)}
-window.setVolume=(v,max,quiet)=>{VOL={v:Math.round(+v),max:Math.round(+max)||VOL.max};cfg.vol=Math.round(VOL.v/VOL.max*100);if(!quiet&&!DOCK)showVol()};
+window.setVolume=(v,max,quiet)=>{if(!isFinite(+v)||+v<0)return;VOL={v:Math.round(+v),max:Math.round(+max)||VOL.max};cfg.vol=Math.round(VOL.v/VOL.max*100);if(!quiet&&!DOCK)showVol()};
 function stepVol(d){if(host&&host.set){host.set('volStep',d);return}VOL.v=Math.max(0,Math.min(VOL.max,VOL.v+d));cfg.vol=Math.round(VOL.v/VOL.max*100);showVol()}
 let cur=null;const P=$('app'),H=$('hero');
 const shut=o=>S===1?`circle(${o.sz/2}px at ${o.X}px ${o.Y}px)`:S===2?`circle(0px at 640px 262px)`:`inset(${o.Y-54}px ${1280-o.X-54}px ${720-o.Y-54}px ${o.X-54}px round 30px)`;
@@ -1221,9 +1238,9 @@ function enter(o){if(cur||ui.classList.contains('off'))return;if(o.k==='nav'||o.
   ui.classList.add('zoom');P.classList.add('in');P.style.clipPath=open(o);H.style.transform='none';setTimeout(()=>{if(cur!==o)return;$('back').focus({preventScroll:true});if(host&&host.open&&!['set','mus','tel','rad','app'].includes(o.k))host.open(o.k)},640)}
 function leave(){if(!cur)return;const o=cur;burst(o.X,o.Y,true);P.classList.remove('in');setTimeout(()=>P.classList.remove('set','mus','scr'),640);P.style.clipPath=shut(o);H.style.transform=from(o);ui.classList.remove('zoom');setTimeout(()=>{cur=null},640)}
 window.leaveApp=leave;$('back').onclick=leave;addEventListener('keydown',e=>{if(e.key==='Escape')leave()});
-$('cv').onclick=()=>{if(moved>.06||ui.classList.contains('off'))return;const r=$('cv').getBoundingClientRect();const fx=(event.clientX-r.left)/r.width,fy=(event.clientY-r.top)/r.height;if(V&&eo===0&&V.exhaustAt(fx,fy)){fireAt=performance.now()/1000;pop();return}if(R&&V&&eo===0&&speed<3&&V.mirrorAt(fx,fy))return openEgg();winkAt=performance.now()/1000;boost=2};
+$('cv').onclick=ev=>{if(moved>.06||ui.classList.contains('off'))return;const r=$('cv').getBoundingClientRect();const fx=(ev.clientX-r.left)/r.width,fy=(ev.clientY-r.top)/r.height;if(V&&eo===0&&V.exhaustAt(fx,fy)){fireAt=performance.now()/1000;pop();return}if(R&&V&&eo===0&&speed<3&&V.mirrorAt(fx,fy))return openEgg();winkAt=performance.now()/1000;boost=2};
 if(still){ui.classList.add('still');ui.classList.remove('off');if((S!==1||R)&&!Q.has('park')){drive=true;speed=88;dist=900;ui.classList.add('drive')}if(Q.has('egg')){drive=false;speed=0;ui.classList.remove('drive');ui.classList.add('egg');egg=true;eo=1;eggAt=0;eggYaw=REST;V.t=+Q.get('egg')}last=966;V.ready.then(()=>{sig='';frame(1000)})}
-applyLang();if(!still)ignition();
+applyLang();if(!still&&!(typeof DOCK!=='undefined'&&DOCK))ignition();
 
 /* tells the app the design started fine (otherwise it falls back to the built-in design) */
 try{window.CarNative&&CarNative.bootOk&&CarNative.bootOk()}catch(e){}

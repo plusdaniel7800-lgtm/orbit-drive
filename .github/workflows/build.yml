@@ -61,6 +61,11 @@ jobs:
           cp web/index.html app/src/main/assets/web/index.html
           echo "${{ github.run_number }}" > app/src/main/assets/web/version.txt
 
+      # a design with a broken script never goes out to the car
+      - name: Check the design's code
+        run: |
+          node -e "const s=require('fs').readFileSync('web/index.html','utf8');const m=[...s.matchAll(/<script>([\s\S]*?)<\/script>/g)];if(!m.length)throw Error('no script');for(const x of m)new Function(x[1]);console.log('ok',m.length)"
+
       - name: Build the APK
         run: |
           set -o pipefail

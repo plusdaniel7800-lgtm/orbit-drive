@@ -124,6 +124,8 @@ class MainActivity : ComponentActivity() {
                 .put("calls", CarData.has(this, Manifest.permission.READ_CALL_LOG))
                 .put("notif", MediaListener.enabled(this))
                 .put("overlay", Settings.canDrawOverlays(this))
+                .put("version", BuildConfig.VERSION_CODE)
+                .put("web", maxOf(Prefs.get(this).getInt("webVersion", 0), Web.bundledVersion(this)))
             Hub.jsMain("window.setHostState&&setHostState($state)")
             } finally {
                 pushing = false
