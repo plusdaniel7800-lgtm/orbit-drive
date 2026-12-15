@@ -12,6 +12,7 @@ import java.net.URLEncoder
 import android.os.SystemClock
 import android.util.Base64
 import java.io.ByteArrayOutputStream
+import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
