@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
 import android.webkit.WebChromeClient
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -24,10 +25,14 @@ object Web {
         0
     }
 
+    fun bundledUrl() = "$HOST/assets/web/index.html"
+
     fun startUrl(ctx: Context): String {
         val local = File(webDir(ctx), "index.html")
-        val downloaded = Prefs.get(ctx).getInt("webVersion", 0)
-        return if (local.exists() && downloaded > bundledVersion(ctx)) "$HOST/files/index.html"
+        val p = Prefs.get(ctx)
+        val downloaded = p.getInt("webVersion", 0)
+        // a downloaded design that failed to start once is never used again
+        return if (local.exists() && downloaded > bundledVersion(ctx) && downloaded != p.getInt("badWeb", -1)) "$HOST/files/index.html"
         else "$HOST/assets/web/index.html"
     }
 
@@ -45,6 +50,7 @@ object Web {
             useWideViewPort = true
             loadWithOverviewMode = true
             allowFileAccess = false
+            allowContentAccess = false
             cacheMode = WebSettings.LOAD_NO_CACHE
         }
         web.setBackgroundColor(if (transparent) Color.TRANSPARENT else Color.BLACK)
@@ -53,8 +59,27 @@ object Web {
         web.overScrollMode = WebView.OVER_SCROLL_NEVER
         web.addJavascriptInterface(bridge, "CarNative")
         web.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                loader.shouldInterceptRequest(request.url)
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                // the interface never loads anything from the internet; blocking it keeps CarNative away from strangers
+                val u = request.url
+                if (u.scheme == "data" || u.scheme == "blob") return null
+                if (u.host != "appassets.androidplatform.net") return WebResourceResponse("text/plain", "utf-8", 403, "blocked", null, null)
+                return loader.shouldInterceptRequest(u)
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                Errors.add(view.context, "screen engine restarted (crash=${detail.didCrash()})")
+                if (Hub.main === view) {
+                    Hub.main = null
+                    Hub.activity?.get()?.recreate()
+                } else if (Hub.overlay === view) {
+                    Hub.overlay = null
+                    OverlayService.hide()
+                }
+                (view.parent as? android.view.ViewGroup)?.removeView(view)
+                view.destroy()
+                return true
+            }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                 !request.url.toString().startsWith(HOST)

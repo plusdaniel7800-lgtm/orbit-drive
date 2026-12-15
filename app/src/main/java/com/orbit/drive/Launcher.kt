@@ -59,7 +59,10 @@ object Launcher {
         if (pkg == null || pkg == ctx.packageName) return false
         val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false
         val ok = start(ctx, i)
-        if (ok && withBar) OverlayService.show(ctx)
+        if (ok && withBar) {
+            Hub.barNext = true
+            OverlayService.show(ctx)
+        }
         return ok
     }
 
@@ -102,8 +105,11 @@ object Launcher {
 
     fun navTo(ctx: Context, lat: String, lon: String) {
         val waze = Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?ll=$lat,$lon&navigate=yes")).setPackage("com.waze")
-        if (!start(ctx, waze)) start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon")))
-        OverlayService.show(ctx)
+        val ok = start(ctx, waze) || start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon")))
+        if (ok) {
+            Hub.barNext = true
+            OverlayService.show(ctx)
+        } else Hub.toast("לא נמצאה אפליקציית ניווט")
     }
 
     /** Direct tuning depends on the unit's firmware; until the unit check finds a way in, open its own radio. */

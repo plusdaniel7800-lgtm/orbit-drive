@@ -19,8 +19,12 @@ import androidx.core.content.ContextCompat
 class OverlayService : Service() {
     companion object {
         private var inst: OverlayService? = null
+        /** Whether the bar should be up right now; checked again when the service actually starts. */
+        @Volatile var wanted = false
 
         fun show(ctx: Context) {
+            wanted = true
+            if (inst != null) return
             if (!Settings.canDrawOverlays(ctx)) {
                 askOnce(ctx); return
             }
@@ -32,6 +36,7 @@ class OverlayService : Service() {
         }
 
         fun hide() {
+            wanted = false
             inst?.stopSelf()
         }
 
@@ -57,6 +62,11 @@ class OverlayService : Service() {
         super.onCreate()
         inst = this
         startForeground(7, notification())
+        // Orbit came back to the front before the service got going: no bar
+        if (!wanted) {
+            stopSelf()
+            return
+        }
         val w = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         wm = w
         val dm = resources.displayMetrics

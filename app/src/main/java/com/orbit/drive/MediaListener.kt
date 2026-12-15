@@ -44,6 +44,29 @@ class MediaListener : NotificationListenerService() {
     private val cb = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) { push() }
         override fun onMetadataChanged(metadata: MediaMetadata?) { push() }
+        // the player closed: look for another one, or clear the screen
+        override fun onSessionDestroyed() {
+            val cn = ComponentName(this@MediaListener, MediaListener::class.java)
+            controller?.unregisterCallback(this)
+            controller = null
+            pick(try { msm?.getActiveSessions(cn) } catch (e: Exception) { null })
+        }
+    }
+
+    /** Sends the song to both screens; the cover only when it changed (it is big). */
+    private var artSent = ""
+    private fun send(o: JSONObject) {
+        Hub.lastNow = o.toString()
+        val key = artKey
+        val out = if (o.has("art") && key == artSent) JSONObject(o.toString()).apply { remove("art") } else o
+        if (o.has("art")) artSent = key
+        Hub.js("window.setNowPlaying&&setNowPlaying($out)")
+    }
+
+    private fun clearNow() {
+        artSent = ""
+        Hub.lastNow = null
+        Hub.js("window.setNowPlaying&&setNowPlaying(null)")
     }
 
     private val sessions = MediaSessionManager.OnActiveSessionsChangedListener { list -> pick(list) }
@@ -84,6 +107,14 @@ class MediaListener : NotificationListenerService() {
         pushPlain(title, text, sbn.packageName, true)
     }
 
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        val lp = lastPlain ?: return
+        if (controller == null && lp[2] == sbn.packageName) {
+            lastPlain = null
+            clearNow()
+        }
+    }
+
     /** Song info from a plain source (notification or music broadcast). */
     private fun pushPlain(title: String, artist: String, app: String, playing: Boolean) {
         if (title.isBlank()) return
@@ -96,8 +127,7 @@ class MediaListener : NotificationListenerService() {
             lookupArt(key, title, artist)
         }
         if (artData.isNotEmpty()) o.put("art", artData)
-        Hub.lastNow = o.toString()
-        Hub.js("window.setNowPlaying&&setNowPlaying($o)")
+        send(o)
     }
 
     private val metaReceiver = object : BroadcastReceiver() {
@@ -130,8 +160,15 @@ class MediaListener : NotificationListenerService() {
         "com.android.bluetooth.avrcpcontroller.BluetoothMediaBrowserService",
         "com.android.bluetooth.a2dpsink.mbs.A2dpMediaBrowserService"
     )
+    private var btTries = 0
     private fun connectBt(idx: Int = 0) {
         if (idx >= btNames.size || controller != null) return
+        if (idx == 0) {
+            if (btTries >= 3) return
+            btTries++
+            try { bt?.disconnect() } catch (e: Exception) {}
+            bt = null
+        }
         try {
             val comp = ComponentName("com.android.bluetooth", btNames[idx])
             var b: MediaBrowser? = null
@@ -153,10 +190,20 @@ class MediaListener : NotificationListenerService() {
     /** Something is playing but no app tells us what: still show it, so the controls are there. */
     private val main = Handler(Looper.getMainLooper())
     private var lastGeneric = false
+    private var quietSince = 0L
+    private var wasActive = false
     private val watch = object : Runnable {
         override fun run() {
             val am = getSystemService(AUDIO_SERVICE) as AudioManager
             val active = am.isMusicActive
+            if (active) quietSince = 0L else if (quietSince == 0L) quietSince = System.currentTimeMillis()
+            if (active && !wasActive) btTries = 0
+            wasActive = active
+            if (lastPlain != null && controller == null && quietSince > 0 && System.currentTimeMillis() - quietSince > 10000) {
+                lastPlain = null
+                lastGeneric = false
+                clearNow()
+            }
             if (controller == null && lastPlain == null) {
                 if (active != lastGeneric) {
                     lastGeneric = active
@@ -208,7 +255,7 @@ class MediaListener : NotificationListenerService() {
         controller?.unregisterCallback(cb)
         controller = c
         c?.registerCallback(cb)
-        push()
+        if (c == null) { if (lastPlain == null) clearNow() } else push()
     }
 
     private fun push() {
@@ -252,8 +299,7 @@ class MediaListener : NotificationListenerService() {
             }
             o.put("queue", arr)
         }
-        Hub.lastNow = o.toString()
-        Hub.js("window.setNowPlaying&&setNowPlaying($o)")
+        send(o)
     }
 
     private fun lookupArt(key: String, title: String, artist: String) {

@@ -23,5 +23,8 @@ class Bridge(ctx: Context) {
     @JavascriptInterface fun home(k: String) { ui.post { Launcher.home(app, k) } }
     @JavascriptInterface fun dockSize(mini: Boolean) { ui.post { OverlayService.resize(mini) } }
     @JavascriptInterface fun diag(): String = Diag.run(app)
+    /** Same check without freezing the screen: the answer comes back through window.onDiag. */
+    @JavascriptInterface fun diagAsync() { Thread { val r = try { Diag.run(app) } catch (e: Exception) { "[]" }; Hub.jsMain("window.onDiag&&onDiag($r)") }.start() }
     @JavascriptInterface fun log(msg: String) { Errors.add(app, msg) }
+    @JavascriptInterface fun bootOk() { Hub.booted = true }
 }

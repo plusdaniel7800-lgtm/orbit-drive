@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
 
     private val perms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         Prefs.get(this).edit().putBoolean("permAsked", true).apply()
+        resetSent()
         if (ready) pushData()
     }
 
@@ -45,7 +46,7 @@ class MainActivity : ComponentActivity() {
         Speech.init(this)
         VolumeWatcher.start(this)
         Web.setup(this, web, Bridge(this), false) { onReady() }
-        web.loadUrl(Web.startUrl(this))
+        Hub.loadMain(web)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 Hub.jsMain("window.leaveApp&&leaveApp();window.openCC&&openCC(false)")
@@ -53,27 +54,70 @@ class MainActivity : ComponentActivity() {
         })
         askPermissions()
         Updater.check(this, false)
+        val pf = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_CHANGED); addDataScheme("package")
+        }
+        try { androidx.core.content.ContextCompat.registerReceiver(this, pkgReceiver, pf, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) } catch (e: Exception) {}
         handle(intent)
     }
 
     private fun onReady() {
         ready = true
+        resetSent()
         pushData()
         pendingGo?.let { go(it) }
         pendingGo = null
+    }
+
+    @Volatile private var pushing = false
+    private var appsJson: String? = null
+    private var appsSent = false
+    private var peopleAt = 0L
+    private var peopleSent = false
+    private var callsAt = 0L
+
+    /** The screen (re)loaded: everything has to be sent again. */
+    private fun resetSent() {
+        appsSent = false
+        peopleSent = false
+        callsAt = 0L
+    }
+
+    /** Apps installed or removed: rebuild the list. */
+    private val pkgReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            CarData.appsDirty = true
+            if (ready) pushData()
+        }
     }
 
     /** Sends the real apps, contacts, calls and song into the interface. */
     private fun pushData() {
         CarData.startGps(this)
         VolumeWatcher.pushQuiet(this)
+        if (pushing) return
+        pushing = true
         Thread {
-            val apps = CarData.apps(this)
-            val ppl = CarData.contacts(this)
-            val rec = CarData.recents(this)
-            Hub.jsMain("window.setApps&&setApps($apps)")
-            if (ppl != "[]") Hub.jsMain("window.setContacts&&setContacts($ppl)")
-            if (rec != "[]") Hub.jsMain("window.setRecents&&setRecents($rec)")
+            try {
+            // icons and contacts are heavy: only rebuilt when apps change or every few minutes, not on every return home
+            val now = System.currentTimeMillis()
+            if (appsJson == null || CarData.appsDirty) {
+                CarData.appsDirty = false
+                appsJson = CarData.apps(this)
+                Hub.jsMain("window.setApps&&setApps($appsJson)")
+            } else if (!appsSent) Hub.jsMain("window.setApps&&setApps($appsJson)")
+            appsSent = true
+            if (now - peopleAt > 5 * 60_000L || !peopleSent) {
+                peopleAt = now
+                peopleSent = true
+                val ppl = CarData.contacts(this)
+                if (ppl != "[]") Hub.jsMain("window.setContacts&&setContacts($ppl)")
+            }
+            if (now - callsAt > 30_000L) {
+                callsAt = now
+                val rec = CarData.recents(this)
+                if (rec != "[]") Hub.jsMain("window.setRecents&&setRecents($rec)")
+            }
             Hub.lastNow?.let { Hub.jsMain("window.setNowPlaying&&setNowPlaying($it)") }
             val state = JSONObject()
                 .put("contacts", CarData.has(this, Manifest.permission.READ_CONTACTS))
@@ -81,6 +125,9 @@ class MainActivity : ComponentActivity() {
                 .put("notif", MediaListener.enabled(this))
                 .put("overlay", Settings.canDrawOverlays(this))
             Hub.jsMain("window.setHostState&&setHostState($state)")
+            } finally {
+                pushing = false
+            }
         }.start()
     }
 
@@ -92,7 +139,6 @@ class MainActivity : ComponentActivity() {
             Manifest.permission.READ_CALL_LOG,
             Manifest.permission.CALL_PHONE
         )
-        if (Build.VERSION.SDK_INT >= 31) want += Manifest.permission.BLUETOOTH_CONNECT
         if (Build.VERSION.SDK_INT >= 33) want += Manifest.permission.POST_NOTIFICATIONS
         val missing = want.filter { !CarData.has(this, it) }
         if (missing.isNotEmpty()) perms.launch(missing.toTypedArray())
@@ -107,12 +153,12 @@ class MainActivity : ComponentActivity() {
             !Settings.canDrawOverlays(this) && !p.getBoolean("askedOverlay", false) -> {
                 p.edit().putBoolean("askedOverlay", true).apply()
                 Hub.toast("אשר ל־Orbit Drive להופיע מעל אפליקציות, בשביל הפס התחתון מעל Waze")
-                ui.postDelayed({ Launcher.start(this, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }, 2200)
+                ui.postDelayed({ if (Hub.mainVisible) Launcher.start(this, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }, 2200)
             }
             !MediaListener.enabled(this) && !p.getBoolean("askedListener", false) -> {
                 p.edit().putBoolean("askedListener", true).apply()
                 Hub.toast("אשר גישה להתראות, כדי שנראה איזה שיר מתנגן ונשלוט בו")
-                ui.postDelayed({ Launcher.start(this, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, 2200)
+                ui.postDelayed({ if (Hub.mainVisible) Launcher.start(this, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, 2200)
             }
         }
     }
@@ -120,23 +166,33 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Hub.mainVisible = true
+        Hub.barNext = false
         hideBars()
         OverlayService.hide()
         if (ready) {
             pushData()
-            ui.postDelayed({ nextSetupStep() }, 1500)
+            ui.removeCallbacks(setupRun)
+            ui.postDelayed(setupRun, 1500)
         }
+        // the design may have changed online: look every few hours, not only at power-up
+        val p = Prefs.get(this)
+        if (System.currentTimeMillis() - p.getLong("lastUpdateCheck", 0L) > 4 * 3600_000L) Updater.check(this, false)
     }
 
+    private val setupRun = Runnable { nextSetupStep() }
+
     override fun onPause() {
+        ui.removeCallbacks(setupRun)
         Hub.mainVisible = false
         super.onPause()
     }
 
-    /** Another app (Waze, CarPlay, Spotify...) is now in front of Orbit: show our bar over it. */
+    /** Orbit opened an app (Waze, CarPlay, music...) and went to the back: make sure the bar is over it.
+     *  Not for settings screens, and not when the screen just went off. */
     override fun onStop() {
         super.onStop()
-        if (!isFinishing && !isChangingConfigurations && Settings.canDrawOverlays(this)) OverlayService.show(this)
+        val awake = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive
+        if (Hub.barNext && awake && !isFinishing && !isChangingConfigurations && Settings.canDrawOverlays(this)) OverlayService.show(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -196,6 +252,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        try { unregisterReceiver(pkgReceiver) } catch (e: Exception) {}
         if (Hub.main === web) Hub.main = null
         web.destroy()
         super.onDestroy()

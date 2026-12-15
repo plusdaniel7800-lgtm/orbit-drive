@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -13,12 +15,16 @@ import java.net.URL
  * New designs apply on the next start (or right away from Settings > System > Check now).
  */
 object Updater {
+    private val running = java.util.concurrent.atomic.AtomicBoolean(false)
+
     fun check(ctx: Context, force: Boolean) {
         val base = BuildConfig.UPDATE_URL.trimEnd('/')
         if (base.isEmpty()) {
             if (force) Hub.toast("כתובת העדכונים עוד לא הוגדרה")
             return
         }
+        if (!running.compareAndSet(false, true)) return
+        Prefs.get(ctx).edit().putLong("lastUpdateCheck", System.currentTimeMillis()).apply()
         Thread {
             try {
                 val info = JSONObject(String(fetch("$base/version.json"), Charsets.UTF_8))
@@ -26,12 +32,17 @@ object Updater {
                 val web = info.optInt("web", 0)
                 val have = maxOf(p.getInt("webVersion", 0), Web.bundledVersion(ctx))
                 var changed = false
-                if (web > have) {
+                if (web > have && web != p.getInt("badWeb", -1)) {
                     val bytes = fetch("$base/index.html")
-                    if (bytes.size > 10000) {
+                    // only a complete, unchanged download is used: same size and fingerprint as announced
+                    val size = info.optInt("size", 0)
+                    val sha = info.optString("sha256", "")
+                    val ok = bytes.size > 100000 && (size == 0 || bytes.size == size) && (sha.isEmpty() || sha256(bytes) == sha.lowercase())
+                    if (!ok) Errors.add(ctx, "design $web download incomplete, ignored")
+                    if (ok) {
                         val dir = Web.webDir(ctx)
                         val tmp = File(dir, "index.html.tmp")
-                        tmp.writeBytes(bytes)
+                        FileOutputStream(tmp).use { it.write(bytes); it.fd.sync() }
                         if (tmp.renameTo(File(dir, "index.html"))) {
                             p.edit().putInt("webVersion", web).apply()
                             changed = true
@@ -51,9 +62,14 @@ object Updater {
                 }
             } catch (e: Exception) {
                 if (force) Hub.toast("אין חיבור לאינטרנט, ננסה שוב אחר כך")
+            } finally {
+                running.set(false)
             }
         }.start()
     }
+
+    private fun sha256(b: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
     private fun fetch(url: String): ByteArray {
         val c = URL("$url?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection

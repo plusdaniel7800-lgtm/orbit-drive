@@ -380,7 +380,7 @@ const S=1,R=true,$=i=>document.getElementById(i),ui=$('ui'),TAU=Math.PI*2,Q=new 
 /* Host bridge: the Android app injects window.CarHost {open(id), speak(text)}; without it this runs as a demo. */
 /* the Android app exposes window.CarNative (strings only); this wraps it into CarHost */
 if(!window.CarHost&&window.CarNative){const N=window.CarNative,j=v=>JSON.stringify(v===undefined?null:v);window.CarHost={speak:(t,l)=>N.speak(String(t),l||'en-GB'),open:k=>N.open(String(k)),launch:id=>N.launch(String(id)),set:(k,v)=>N.set(String(k),j(v)),call:n=>N.call(String(n)),
-  radio:(c,f)=>N.radio(String(c),String(f==null?'':f)),media:(c,a)=>N.media(String(c),String(a==null?'':a)),update:()=>N.update(),navTo:(a,b)=>N.navTo(String(a),String(b)),lang:l=>N.lang(String(l)),home:k=>N.home(String(k||'')),dockSize:m=>N.dockSize(!!m),diag:()=>JSON.parse(N.diag())}}
+  radio:(c,f)=>N.radio(String(c),String(f==null?'':f)),media:(c,a)=>N.media(String(c),String(a==null?'':a)),update:()=>N.update(),navTo:(a,b)=>N.navTo(String(a),String(b)),lang:l=>N.lang(String(l)),home:k=>N.home(String(k||'')),dockSize:m=>N.dockSize(!!m),diag:()=>N.diagAsync?new Promise(ok=>{window.onDiag=d=>ok(d);N.diagAsync()}):JSON.parse(N.diag())}}
 const host=window.CarHost||null,still=Q.has('still');
 if(window.CarNative&&window.CarNative.log){const lg=m=>{try{window.CarNative.log(String(m).slice(0,300))}catch(e){}};addEventListener('error',e=>lg((Q.has('dock')?'[bar] ':'')+e.message+' @'+e.lineno));addEventListener('unhandledrejection',e=>lg('promise: '+(e.reason&&e.reason.message||e.reason)))}
 const RINGS={ruby:[[255,42,64],[255,170,150],'אדום'],amber:[[255,116,24],[255,214,160],'כתום'],ice:[[150,206,255],[255,255,255],'לבן קרח'],violet:[[134,84,255],[214,190,255],'סגול']};
@@ -670,7 +670,7 @@ paint();
 
 /* ---------- demo data: speed and music (the Android app replaces these) ---------- */
 let drive=false,speed=0,sweep=0,play=true,pos=.3,song=0;
-let NOW=null;window.setNowPlaying=n=>{if(n&&n.generic){if(!n.playing&&!(NOW&&NOW.generic)){play=false;music();return}n=Object.assign({},n,{title:tx(['מוזיקה מהטלפון','Music from your phone']),artist:tx(['מתנגן דרך בלוטות\'','Playing over Bluetooth'])})}if(n&&!String(n.title||'').trim()){NOW=null;play=!!n.playing;music();return}const same=NOW&&n&&NOW.title===n.title&&NOW.artist===n.artist;if(same&&!n.art&&NOW.art)n.art=NOW.art;NOW=n;if(seeking)return;if(typeof n.playing==='boolean')play=n.playing;if(n.pos!=null&&n.dur)pos=n.pos/n.dur;music();if(cur&&cur.k==='mus'&&!same)buildMusic();if($('ext').classList.contains('on')&&!same)buildDock()};
+let NOW=null;window.setNowPlaying=n=>{if(!n){NOW=null;play=false;pos=0;music();if(cur&&cur.k==='mus')buildMusic();if($('ext').classList.contains('on'))buildDock();return}if(n&&n.generic){if(!n.playing&&!(NOW&&NOW.generic)){play=false;music();return}n=Object.assign({},n,{title:tx(['מוזיקה מהטלפון','Music from your phone']),artist:tx(['מתנגן דרך בלוטות\'','Playing over Bluetooth'])})}if(n&&!String(n.title||'').trim()){NOW=null;play=!!n.playing;music();return}const same=NOW&&n&&NOW.title===n.title&&NOW.artist===n.artist;if(same&&!n.art&&NOW.art)n.art=NOW.art;NOW=n;if(seeking)return;if(typeof n.playing==='boolean')play=n.playing;if(n.pos!=null&&n.dur)pos=n.pos/n.dur;music();if(cur&&cur.k==='mus'&&!same)buildMusic();if($('ext').classList.contains('on')&&!same)buildDock()};
 function tx(a){return a[lang==='he'?0:1]}
 function music(){const S2=T().songs,idle=host&&!NOW;$('sn').textContent=NOW?NOW.title:idle?tx(['לא מתנגן כרגע','Nothing playing']):S2[song][0];$('sr').textContent=NOW?NOW.artist:idle?tx(['לחץ כדי לבחור מוזיקה','Tap to choose music']):S2[song][1];$('pi').setAttribute('d',play?'M7 5h3.500v14H7zM13.500 5H17v14h-3.500z':'M8 5v14l11-7z')}music();
 $('pl').onclick=()=>{play=!play;if(host&&host.media)host.media(play?'play':'pause');music()};$('nx').onclick=()=>{if(host&&host.media)return host.media('next');song=(song+1)%3;pos=0;music()};$('pv').onclick=()=>{if(host&&host.media)return host.media('prev');song=(song+2)%3;pos=0;music()};
@@ -795,9 +795,9 @@ const now=()=>{const d=new Date();if(Q.has('hour'))d.setHours(+Q.get('hour'));re
 function tick(){const d=now();$('tm').textContent=d.toLocaleTimeString(T().locale,{hour:'2-digit',minute:'2-digit',hour12:false});$('dt').textContent=d.toLocaleDateString(T().locale,{weekday:'long',day:'numeric',month:'long'});$('night').classList.toggle('on',!still&&(d.getHours()>=21||d.getHours()<5))}tick();setInterval(tick,5000);
 function greeting(d,L=T()){const h=d.getHours(),[g,w]=L.greet[h>=5&&h<12?0:h>=12&&h<17?1:h>=17&&h<22?2:3];return{g,date:L.today+d.toLocaleDateString(L.locale,{weekday:'long',month:'long',day:'numeric'}),w}}
 let voices=[];const sy=window.speechSynthesis;if(sy){const f=()=>{voices=sy.getVoices()};f();sy.onvoiceschanged=f}
-/* the greeting is always spoken in English, by a calm British male voice when the device has one */
-function pick(){const en=voices.filter(v=>/^en/i.test(v.lang)),gb=en.filter(v=>/GB/i.test(v.lang));for(const r of[/ryan.*natural|thomas.*natural|natural.*(ryan|thomas)/i,/daniel|arthur|oliver/i,/google uk english male/i,/ryan|george|thomas|malcolm|gordon/i])for(const v of en)if(r.test(v.name))return v;return gb.find(v=>/male/i.test(v.name)&&!/female/i.test(v.name))||gb[0]||en[0]}
-let said=false;function speak(t){said=true;if(host&&host.speak)return host.speak(t,'en-GB');if(!sy)return;sy.cancel();const u=new SpeechSynthesisUtterance(t),v=pick();if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.9;u.pitch=.88;sy.speak(u)}
+/* the greeting is always spoken in English, by a warm, friendly female voice when the device has one */
+function pick(){const en=voices.filter(v=>/^en/i.test(v.lang)),gb=en.filter(v=>/GB/i.test(v.lang));for(const r of[/sonia.*natural|libby.*natural|jenny.*natural|aria.*natural|natural.*(sonia|libby|jenny|aria)/i,/serena|kate|stephanie|martha|samantha|karen|moira/i,/google uk english female/i,/sonia|libby|hazel|susan|jenny|aria|zira|female/i])for(const v of en)if(r.test(v.name)&&!/\bmale\b/i.test(v.name.replace(/female/i,'')))return v;return gb[0]||en[0]}
+let said=false;function speak(t){said=true;if(host&&host.speak)return host.speak(t,'en-GB');if(!sy)return;sy.cancel();const u=new SpeechSynthesisUtterance(t),v=pick();if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1.04;sy.speak(u)}
 let timers=[];const later=(f,ms)=>timers.push(setTimeout(f,ms)),stop=()=>{timers.forEach(clearTimeout);timers=[]};
 function ignition(){stop();if(egg)closeEgg();ui.classList.remove('talk');ui.classList.add('off','boot');void ui.offsetWidth;ui.classList.remove('off');sweep=1;boost=2;bootAt=performance.now()/1000;sig='';
   const m=greeting(now());$('h1').textContent=m.g;$('h2').textContent=m.date+'. '+m.w+'.';
@@ -935,7 +935,7 @@ function catRows(c){switch(c){
    a:[{type:'sg',k:'bootApp',t:['לפתוח בהדלקה','Open on start'],w:1,o:[['none',['כלום','Nothing']],['nav',['ניווט','Navigation']],['music',['מוזיקה','Music']]]},
     {type:'bt',t:['כל האפליקציות','All apps'],b:['הצג','Show'],act:soon}]};
   case 'ast':return{m:[{type:'tg',k:'greet',t:['ברכת פתיחה','Welcome greeting']},
-    {type:'bt',t:['קול הברכה','Greeting voice'],u:['אנגלית, קול גברי בריטי','English, British male'],b:['השמע דוגמה','Play sample'],act:()=>{const e=greeting(now(),TXT.en);speak(`${e.g}${cfg.name?', '+cfg.name:''}. ${e.w}. ${e.date}.`)}},
+    {type:'bt',t:['קול הברכה','Greeting voice'],u:['אנגלית, קול נשי נעים','English, warm female voice'],b:['השמע דוגמה','Play sample'],act:()=>{const e=greeting(now(),TXT.en);speak(`${e.g}${cfg.name?', '+cfg.name:''}. ${e.w}. ${e.date}.`)}},
     {type:'in',k:'name',t:['איך לקרוא לך','What should I call you'],ph:['למשל: Boss','e.g. Boss'],u:['הברכה תגיד: Good morning, Boss','Greeting says: Good morning, Boss']},
     {type:'tg',k:'wx',t:['מזג אוויר בברכה','Weather in the greeting']},
     {type:'tg',k:'remind',t:['תזכורות לרכב','Car reminders'],u:['טסט, ביטוח וטיפול','Test, insurance, service'],w:1}],
@@ -946,7 +946,7 @@ function catRows(c){switch(c){
     {type:'tg',k:'guest',t:['מצב אורח','Guest mode'],u:['נהג אחר, בלי הנתונים שלך','Another driver, none of your data']},
     {type:'bt',t:['ניקוי היסטוריה','Clear history'],u:['יעדים אחרונים ושירים','Recent places and songs'],b:['נקה','Clear'],act:()=>toast(tr(['ההיסטוריה נוקתה','History cleared']))}],a:[]};
   case 'sys':return{m:[{type:'tg',k:'upd',t:['עדכונים אוטומטיים','Automatic updates'],u:['העיצוב מתעדכן לבד בכל הדלקה','Design updates itself on start']},
-    {type:'bt',t:['בדיקת המכשיר','Unit check'],u:['בודק מה המכשיר מאפשר: אנשי קשר, רדיו, נתוני רכב','What the unit allows: contacts, radio, car data'],b:['בדוק','Check'],w:1,act:()=>{if(!host||!host.diag){toast(tr(['זמין במכשיר ברכב','Available on the car unit']));return}DIAG=host.diag();DIAG.unshift({name:'מסך',ok:true,info:`${(window.SCREEN||[innerWidth,innerHeight]).join('×')} · יחס ${devicePixelRatio} · קנה מידה ${K.toFixed(2)}`});buildSet()}},
+    {type:'bt',t:['בדיקת המכשיר','Unit check'],u:['בודק מה המכשיר מאפשר: אנשי קשר, רדיו, נתוני רכב','What the unit allows: contacts, radio, car data'],b:['בדוק','Check'],w:1,act:()=>{if(!host||!host.diag){toast(tr(['זמין במכשיר ברכב','Available on the car unit']));return}toast(tr(['בודק את המכשיר…','Checking the unit…']));Promise.resolve(host.diag()).then(d=>{DIAG=Array.isArray(d)?d:[];DIAG.unshift({name:'מסך',ok:true,info:`${(window.SCREEN||[innerWidth,innerHeight]).join('×')} · יחס ${devicePixelRatio} · קנה מידה ${K.toFixed(2)}`});buildSet()}).catch(()=>toast(tr(['הבדיקה נכשלה','The check failed'])))}},
     {type:'bt',t:['בדיקת הפס מעל אפליקציות','Test the bar over apps'],u:['הפס יופיע כאן ל־8 שניות','The bar appears here for 8 seconds'],b:['הצג','Show'],w:1,act:()=>host&&host.open?host.open('test-bar'):toast(tr(['זמין במכשיר ברכב','Available on the car unit']))},
     ...(DIAG?[{type:'kv',w:1,t:['תוצאות הבדיקה','Check results'],rows:DIAG.map(d=>[d.name,(d.ok?'✓ ':'✗ ')+d.info])}]:[]),
     {type:'bt',t:['בדיקת עדכונים','Check for updates'],b:['בדוק עכשיו','Check now'],act:()=>host&&host.update?host.update():toast(tr(['הגרסה עדכנית','You\'re up to date']))},
@@ -1224,6 +1224,9 @@ window.leaveApp=leave;$('back').onclick=leave;addEventListener('keydown',e=>{if(
 $('cv').onclick=()=>{if(moved>.06||ui.classList.contains('off'))return;const r=$('cv').getBoundingClientRect();const fx=(event.clientX-r.left)/r.width,fy=(event.clientY-r.top)/r.height;if(V&&eo===0&&V.exhaustAt(fx,fy)){fireAt=performance.now()/1000;pop();return}if(R&&V&&eo===0&&speed<3&&V.mirrorAt(fx,fy))return openEgg();winkAt=performance.now()/1000;boost=2};
 if(still){ui.classList.add('still');ui.classList.remove('off');if((S!==1||R)&&!Q.has('park')){drive=true;speed=88;dist=900;ui.classList.add('drive')}if(Q.has('egg')){drive=false;speed=0;ui.classList.remove('drive');ui.classList.add('egg');egg=true;eo=1;eggAt=0;eggYaw=REST;V.t=+Q.get('egg')}last=966;V.ready.then(()=>{sig='';frame(1000)})}
 applyLang();if(!still)ignition();
+
+/* tells the app the design started fine (otherwise it falls back to the built-in design) */
+try{window.CarNative&&CarNative.bootOk&&CarNative.bootOk()}catch(e){}
 </script>
 </body>
 </html>

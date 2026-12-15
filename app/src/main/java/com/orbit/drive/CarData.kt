@@ -30,13 +30,26 @@ object CarData {
 
     fun has(ctx: Context, perm: String) = ContextCompat.checkSelfPermission(ctx, perm) == PackageManager.PERMISSION_GRANTED
 
+    @Volatile var appsDirty = false
+    @Volatile private var lastFix = 0L
+    private val gpsWatch = android.os.Handler(Looper.getMainLooper())
+    /** No GPS fix for 5 seconds (tunnel, garage): the speed goes to 0 instead of freezing on the last value. */
+    private val staleCheck = object : Runnable {
+        override fun run() {
+            if (lastFix > 0 && System.currentTimeMillis() - lastFix > 5000 && Hub.lastSpeed != 0.0) {
+                Hub.lastSpeed = 0.0
+                Hub.js("window.setSpeed&&setSpeed(0)")
+            }
+            gpsWatch.postDelayed(this, 2000)
+        }
+    }
+
     private val listener = LocationListener { loc ->
         Hub.lastLoc = loc
-        if (loc.hasSpeed()) {
-            val kmh = loc.speed * 3.6
-            Hub.lastSpeed = kmh
-            Hub.js("window.setSpeed&&setSpeed(${String.format(Locale.US, "%.1f", kmh)})")
-        }
+        lastFix = System.currentTimeMillis()
+        val kmh = if (loc.hasSpeed()) loc.speed * 3.6 else 0.0
+        Hub.lastSpeed = kmh
+        Hub.js("window.setSpeed&&setSpeed(${String.format(Locale.US, "%.1f", kmh)})")
         Hub.js("window.setPos&&setPos(${loc.latitude},${loc.longitude})")
     }
 
@@ -47,6 +60,7 @@ object CarData {
         try {
             m.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, listener, Looper.getMainLooper())
             lm = m
+            gpsWatch.postDelayed(staleCheck, 2000)
         } catch (e: Exception) {
             lm = null
         }

@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -72,7 +72,8 @@ jobs:
           cp web/index.html site/index.html
           cp web/install.html site/install.html
           cp app/build/outputs/apk/release/app-release.apk site/orbit-drive.apk
-          printf '{"web": %s, "apk": %s, "apkUrl": "%s/orbit-drive.apk"}\n' "${{ github.run_number }}" "$VERSION_CODE" "$UPDATE_URL" > site/version.json
+          SHA=$(sha256sum site/index.html | cut -d' ' -f1); SIZE=$(stat -c %s site/index.html)
+          printf '{"web": %s, "apk": %s, "apkUrl": "%s/orbit-drive.apk", "sha256": "%s", "size": %s}\n' "${{ github.run_number }}" "$VERSION_CODE" "$UPDATE_URL" "$SHA" "$SIZE" > site/version.json
 
       - uses: actions/upload-artifact@v4
         with:

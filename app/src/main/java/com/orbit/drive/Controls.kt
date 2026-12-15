@@ -17,10 +17,10 @@ object Controls {
             "brightness" -> v.toDoubleOrNull()?.let { brightness(ctx, it.toInt()) }
             "vol" -> v.toDoubleOrNull()?.let { volume(ctx, it.toInt()) }
             "volStep" -> v.toDoubleOrNull()?.let { VolumeWatcher.step(ctx, it.toInt()) }
-            "wifi" -> Launcher.start(ctx, Intent(Settings.Panel.ACTION_WIFI))
+            "wifi" -> Launcher.start(ctx, Intent(if (android.os.Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS))
             "bt" -> Launcher.start(ctx, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             "hot" -> Launcher.open(ctx, "hotspot")
-            "data" -> Launcher.start(ctx, Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
+            "data" -> Launcher.start(ctx, Intent(if (android.os.Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIRELESS_SETTINGS))
             "dnd" -> dnd(ctx, v == "true")
         }
         Prefs.get(ctx).edit().putString("cfg_$key", v).apply()

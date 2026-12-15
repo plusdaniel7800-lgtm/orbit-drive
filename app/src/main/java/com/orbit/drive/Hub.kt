@@ -18,6 +18,8 @@ object Hub {
     var lastNow: String? = null
     var lastLoc: Location? = null
     var mainVisible = false
+    /** Orbit just opened another app on purpose (Waze, music...): that app gets the bar. */
+    @Volatile var barNext = false
     private val ui = Handler(Looper.getMainLooper())
 
     /** Runs JavaScript in both screens. */
@@ -36,7 +38,33 @@ object Hub {
     fun toast(msg: String) = jsMain("window.toast&&toast(${JSONObject.quote(msg)})")
 
     fun reload() {
-        ui.post { main?.let { it.loadUrl(Web.startUrl(it.context)) } }
+        ui.post { main?.let { loadMain(it) } }
+    }
+
+    /** Set by the interface (CarNative.bootOk) once it has started without errors. */
+    @Volatile var booted = false
+
+    /**
+     * Loads the home screen. A downloaded design gets 15 seconds to report that it started;
+     * if it does not (broken update), it is marked bad and the design built into the app is loaded instead,
+     * so the car never ends up with a black home screen.
+     */
+    fun loadMain(web: WebView) {
+        val ctx = web.context
+        val url = Web.startUrl(ctx)
+        booted = false
+        web.loadUrl(url)
+        if (url.contains("/files/")) {
+            val version = Prefs.get(ctx).getInt("webVersion", 0)
+            ui.postDelayed({
+                if (!booted && main === web) {
+                    Prefs.get(ctx).edit().putInt("badWeb", version).apply()
+                    Errors.add(ctx, "design $version did not start, back to the built-in design")
+                    booted = false
+                    web.loadUrl(Web.bundledUrl())
+                }
+            }, 15000)
+        }
     }
 }
 
