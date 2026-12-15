@@ -22,7 +22,7 @@ object Launcher {
 
     /** Words that find the unit's own apps; package names differ between firmwares. */
     val FIND = mapOf(
-        "carplay" to listOf("carplay", "zlink", "carlink", "autokit", "carbit"),
+        "carplay" to Rules.CARPLAY,
         "cam" to listOf("avm", "reverse", "backcar", "camera"),
         "files" to listOf("filemanager", "explorer", "file"),
         "radio" to listOf("radio", "fm"),
@@ -42,6 +42,14 @@ object Launcher {
         false
     }
 
+    /** Opens a settings screen: the bar stays away from it. */
+    fun settings(ctx: Context, intent: Intent): Boolean {
+        Hub.ownSettingsOpen = true
+        val ok = start(ctx, intent)
+        if (!ok) Hub.ownSettingsOpen = false
+        return ok
+    }
+
     fun findPkg(ctx: Context, words: List<String>): String? {
         val pm = ctx.packageManager
         val acts = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
@@ -59,16 +67,16 @@ object Launcher {
         if (pkg == null || pkg == ctx.packageName) return false
         val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false
         val ok = start(ctx, i)
-        if (ok && withBar) {
-            Hub.barNext = true
-            OverlayService.show(ctx)
+        if (ok) {
+            Hub.ownSettingsOpen = !withBar
+            if (withBar) OverlayService.show(ctx)
         }
         return ok
     }
 
     fun launch(ctx: Context, id: String) {
         val ok = when {
-            id == "android-settings" -> start(ctx, Intent(Settings.ACTION_SETTINGS))
+            id == "android-settings" -> settings(ctx, Intent(Settings.ACTION_SETTINGS))
             ALIASES.containsKey(id) -> ALIASES.getValue(id).any { launchPkg(ctx, it) }
             FIND.containsKey(id) -> launchPkg(ctx, findPkg(ctx, FIND.getValue(id)))
             else -> launchPkg(ctx, id)
@@ -80,18 +88,21 @@ object Launcher {
         when (k) {
             "nav" -> launch(ctx, Prefs.get(ctx).getString("navApp", "waze") ?: "waze")
             "drv" -> launch(ctx, "carplay")
-            "bluetooth" -> start(ctx, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-            "wifi" -> start(ctx, Intent(Settings.ACTION_WIFI_SETTINGS))
-            "hotspot" -> if (!start(ctx, Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings")))
-                start(ctx, Intent(Settings.ACTION_WIRELESS_SETTINGS))
-            "swc" -> if (!launchPkg(ctx, findPkg(ctx, FIND.getValue("swc")), false)) start(ctx, Intent(Settings.ACTION_SETTINGS))
-            "notif" -> start(ctx, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            "bluetooth" -> settings(ctx, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            "wifi" -> settings(ctx, Intent(Settings.ACTION_WIFI_SETTINGS))
+            "hotspot" -> if (!settings(ctx, Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings")))
+                settings(ctx, Intent(Settings.ACTION_WIRELESS_SETTINGS))
+            "swc" -> if (!launchPkg(ctx, findPkg(ctx, FIND.getValue("swc")), false)) settings(ctx, Intent(Settings.ACTION_SETTINGS))
+            "overlay" -> settings(ctx, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName)))
+            // the speech voices screen (to install Google's female English voices); the main settings when the unit hides it
+            "tts" -> if (!settings(ctx, Intent("com.android.settings.TTS_SETTINGS"))) settings(ctx, Intent(Settings.ACTION_SETTINGS))
+            "notif" -> settings(ctx, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             "test-bar" -> {
                 if (!Settings.canDrawOverlays(ctx)) Hub.toast("צריך אישור להופיע מעל אפליקציות")
                 OverlayService.show(ctx)
                 android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (Hub.mainVisible) OverlayService.hide() }, 8000)
             }
-            "app-settings" -> start(ctx, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)))
+            "app-settings" -> settings(ctx, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)))
             "btphone" -> if (!launchPkg(ctx, findPkg(ctx, FIND.getValue("btphone")))) Hub.toast("לא נמצאה אפליקציית הטלפון של המכשיר")
             else -> launch(ctx, k)
         }
@@ -107,7 +118,7 @@ object Launcher {
         val waze = Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?ll=$lat,$lon&navigate=yes")).setPackage("com.waze")
         val ok = start(ctx, waze) || start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon")))
         if (ok) {
-            Hub.barNext = true
+            Hub.ownSettingsOpen = false
             OverlayService.show(ctx)
         } else Hub.toast("לא נמצאה אפליקציית ניווט")
     }

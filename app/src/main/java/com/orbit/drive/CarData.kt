@@ -71,31 +71,63 @@ object CarData {
         return try { m.isProviderEnabled(LocationManager.GPS_PROVIDER) } catch (e: Exception) { false }
     }
 
-    fun contacts(ctx: Context): String {
-        val arr = JSONArray()
-        if (!has(ctx, Manifest.permission.READ_CONTACTS)) return arr.toString()
-        val seen = HashSet<String>()
-        try {
-            ctx.contentResolver.query(
-                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                arrayOf(
-                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                    ContactsContract.CommonDataKinds.Phone.NUMBER,
-                    ContactsContract.CommonDataKinds.Phone.STARRED
-                ),
-                null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
-            )?.use { c ->
-                while (c.moveToNext()) {
-                    val name = c.getString(0) ?: continue
-                    val num = c.getString(1) ?: continue
-                    if (!seen.add(name + "|" + num.filter { it.isDigit() })) continue
-                    arr.put(JSONObject().put("name", name).put("number", num).put("fav", c.getInt(2) == 1))
-                }
-            }
-        } catch (e: Exception) {
+    /** How many contacts each source gave last time, for the unit check (source name → count, or -1 when it failed). */
+    val contactSources = LinkedHashMap<String, Int>()
+
+    /**
+     * Contacts from every place on the unit, merged: one entry per number (Rules.mergeContacts), first name wins.
+     * Order: the phone's contacts synced over Bluetooth (PBAP) → the unit's own contacts → the maker's Bluetooth
+     * phone book (Topway, GOC…) → .vcf files on the unit or a USB stick → a file the user imported.
+     * A source that fails is written down and skipped; the others still count.
+     */
+    @Synchronized fun contacts(ctx: Context): String {
+        val lists = ArrayList<List<Pair<String, String>>>()
+        val fav = HashSet<String>()
+        contactSources.clear()
+        fun source(name: String, get: () -> List<Pair<String, String>>) {
+            val l = try { get() } catch (e: Exception) { Errors.add(ctx, "contacts $name: " + e.message); contactSources[name] = -1; return }
+            contactSources[name] = l.size
+            lists += l
         }
-        if (arr.length() == 0) makerContacts(ctx)?.let { return it.toString() }
+        val (local, bt) = androidContacts(ctx, fav)
+        contactSources["אנשי קשר של המכשיר"] = local.size
+        contactSources["סנכרון מהטלפון (PBAP)"] = bt.size
+        lists += bt
+        lists += local
+        source("ספר הטלפונים של היצרן") { makerContacts(ctx) }
+        source("קבצי vcf במכשיר וב-USB") { vcfFiles(ctx).flatMap { Rules.parseVcf(it.readText()) } }
+        source("קובץ שיובא") { imported(ctx) }
+        val arr = JSONArray()
+        for ((name, number) in Rules.mergeContacts(lists)) {
+            arr.put(JSONObject().put("name", name).put("number", number).put("fav", Rules.numberKey(number) in fav))
+            if (arr.length() >= 5000) break
+        }
         return arr.toString()
+    }
+
+    /** Android's contacts, split into the phone's synced ones (Bluetooth / PBAP accounts) and the rest. */
+    private fun androidContacts(ctx: Context, fav: HashSet<String>): Pair<List<Pair<String, String>>, List<Pair<String, String>>> {
+        val local = ArrayList<Pair<String, String>>()
+        val bt = ArrayList<Pair<String, String>>()
+        if (!has(ctx, Manifest.permission.READ_CONTACTS)) return local to bt
+        fun read(withAccount: Boolean) = ctx.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            if (withAccount) arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.STARRED, "account_type")
+            else arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.STARRED),
+            null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
+        )
+        val cur = try { read(true) } catch (e: Exception) { try { read(false) } catch (e2: Exception) { Errors.add(ctx, "contacts: " + e2.message); null } }
+        cur?.use { c ->
+            val hasAcc = c.columnCount > 3
+            while (c.moveToNext()) {
+                val name = c.getString(0) ?: continue
+                val num = c.getString(1) ?: continue
+                if (c.getInt(2) == 1) fav += Rules.numberKey(num)
+                val acc = if (hasAcc) (c.getString(3) ?: "").lowercase() else ""
+                if (acc.contains("bluetooth") || acc.contains("pbap")) bt += name to num else local += name to num
+            }
+        }
+        return local to bt
     }
 
     /** Content providers of the unit's own apps that look like a Bluetooth phone book. */
@@ -104,6 +136,7 @@ object CarData {
         return try {
             ctx.packageManager.queryContentProviders(null as String?, 0, 0)
                 .filter { it.packageName in maker || !it.packageName.startsWith("com.android") && !it.packageName.startsWith("com.google") }
+                .filter { it.packageName != ctx.packageName }
                 .flatMap { (it.authority ?: "").split(";") }
                 .filter { a -> listOf("bt", "phone", "contact", "call", "book", "pb").any { a.lowercase().contains(it) } }
                 .distinct()
@@ -112,8 +145,10 @@ object CarData {
         }
     }
 
-    /** Tries those providers: the first one with a name column and a number column wins. */
-    fun makerContacts(ctx: Context): JSONArray? {
+    /** Every maker provider and path that has a name column and a number column; all of them, not just the first. */
+    fun makerContacts(ctx: Context): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        val used = ArrayList<String>()
         for (auth in makerProviders(ctx)) {
             for (path in listOf("", "contacts", "contact", "phonebook", "pb", "book", "people")) {
                 try {
@@ -123,26 +158,56 @@ object CarData {
                         val ni = cols.indexOfFirst { it.contains("name") }
                         val pi = cols.indexOfFirst { it.contains("num") || it.contains("phone") || it.contains("tel") }
                         if (ni < 0 || pi < 0 || ni == pi) return@use
-                        val arr = JSONArray()
-                        val seen = HashSet<String>()
-                        while (c.moveToNext() && arr.length() < 3000) {
+                        var n = 0
+                        while (c.moveToNext() && n < 5000) {
                             val name = c.getString(ni) ?: continue
                             val num = c.getString(pi) ?: continue
-                            if (!seen.add(name + "|" + num.filter { it.isDigit() })) continue
-                            arr.put(JSONObject().put("name", name).put("number", num).put("fav", false))
+                            out += name to num
+                            n++
                         }
-                        if (arr.length() > 0) {
-                            Prefs.get(ctx).edit().putString("pbSource", uri.toString()).apply()
-                            return arr
-                        }
+                        if (n > 0) used += uri.toString()
                     }
                 } catch (e: Exception) {
                 }
             }
         }
-        return null
+        Prefs.get(ctx).edit().putString("pbSource", used.joinToString(", ")).apply()
+        return out
     }
 
+    /** .vcf files where phones and Bluetooth put them: Download, Bluetooth, Documents, and the top of a USB stick or SD card. */
+    fun vcfFiles(ctx: Context): List<java.io.File> {
+        if (android.os.Build.VERSION.SDK_INT < 33 && !has(ctx, Manifest.permission.READ_EXTERNAL_STORAGE)) return emptyList()
+        val roots = LinkedHashSet<java.io.File>()
+        @Suppress("DEPRECATION") roots += android.os.Environment.getExternalStorageDirectory()
+        try { java.io.File("/storage").listFiles()?.filter { it.isDirectory && it.name != "self" && it.name != "emulated" }?.forEach { roots += it } } catch (e: Exception) {}
+        try { java.io.File("/mnt/media_rw").listFiles()?.filter { it.isDirectory }?.forEach { roots += it } } catch (e: Exception) {}
+        val dirs = roots.flatMap { r -> listOf(r, java.io.File(r, "Download"), java.io.File(r, "Bluetooth"), java.io.File(r, "bluetooth"), java.io.File(r, "Documents")) }
+        return dirs.flatMap { d -> try { d.listFiles()?.toList() ?: emptyList() } catch (e: Exception) { emptyList() } }
+            .filter { it.isFile && it.name.endsWith(".vcf", true) && it.length() in 1..5_000_000 }
+            .distinctBy { it.absolutePath }
+            .take(20)
+    }
+
+    private fun importedFile(ctx: Context) = java.io.File(ctx.filesDir, "contacts.json")
+
+    private fun imported(ctx: Context): List<Pair<String, String>> {
+        val f = importedFile(ctx)
+        if (!f.exists()) return emptyList()
+        val arr = JSONArray(f.readText())
+        return (0 until arr.length()).map { arr.getJSONArray(it).let { p -> p.getString(0) to p.getString(1) } }
+    }
+
+    /** Saves the contacts from a .vcf file the user picked. Returns how many were read (0: nothing usable). */
+    fun importVcf(ctx: Context, uri: android.net.Uri): Int {
+        val text = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: return 0
+        val list = Rules.parseVcf(text)
+        if (list.isEmpty()) return 0
+        val arr = JSONArray()
+        for ((n, p) in list) arr.put(JSONArray().put(n).put(p))
+        importedFile(ctx).writeText(arr.toString())
+        return list.size
+    }
     fun recents(ctx: Context): String {
         val arr = JSONArray()
         if (!has(ctx, Manifest.permission.READ_CALL_LOG)) return arr.toString()

@@ -33,6 +33,29 @@ class MainActivity : ComponentActivity() {
         if (ready) pushData()
     }
 
+    /** The user picks a contacts file (.vcf) from the unit, a USB stick or a download. */
+    private val pickVcf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        Thread {
+            val n = try { CarData.importVcf(this, uri) } catch (e: Exception) { Errors.add(this, "import: " + e.message); 0 }
+            Hub.toast(if (n > 0) "יובאו $n אנשי קשר" else "לא נמצאו אנשי קשר בקובץ הזה")
+            ui.post {
+                peopleSent = false
+                if (ready) pushData()
+            }
+        }.start()
+    }
+
+    fun pickContacts() {
+        Hub.ownSettingsOpen = true
+        try {
+            pickVcf.launch(arrayOf("text/x-vcard", "text/vcard", "text/directory", "*/*"))
+        } catch (e: Exception) {
+            Hub.ownSettingsOpen = false
+            Hub.toast("לא נמצא במכשיר מסך לבחירת קבצים")
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -44,6 +67,9 @@ class MainActivity : ComponentActivity() {
         Hub.main = web
         Hub.activity = WeakReference(this)
         Speech.init(this)
+        MusicSources.start(this)
+        Thread { Controls.applySound(this) }.start()
+        ui.postDelayed(wxTick, 10 * 60_000L)
         VolumeWatcher.start(this)
         Web.setup(this, web, Bridge(this), false) { onReady() }
         Hub.loadMain(web)
@@ -58,6 +84,8 @@ class MainActivity : ComponentActivity() {
             addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_CHANGED); addDataScheme("package")
         }
         try { androidx.core.content.ContextCompat.registerReceiver(this, pkgReceiver, pf, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) } catch (e: Exception) {}
+        // screen on can only be heard by a receiver registered while the app runs, not from the manifest
+        try { androidx.core.content.ContextCompat.registerReceiver(this, wakeReceiver, android.content.IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }, androidx.core.content.ContextCompat.RECEIVER_EXPORTED) } catch (e: Exception) { Errors.add(this, "wake watch: " + e.message) }
         handle(intent)
     }
 
@@ -81,6 +109,33 @@ class MainActivity : ComponentActivity() {
         appsSent = false
         peopleSent = false
         callsAt = 0L
+    }
+
+    /**
+     * The car woke up from standby (screen on again, no new boot): run the start-up show and greeting.
+     * If another app is in front, it waits for Orbit to come back, for up to 2 minutes.
+     * The page asks Bridge.greetOk before speaking, so a quick stop does not greet twice.
+     */
+    private var wokeAt = 0L
+    private var offAt = 0L
+    private val wakeReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            if (i.action == Intent.ACTION_SCREEN_OFF) { offAt = System.currentTimeMillis(); return }
+            if (i.action != Intent.ACTION_SCREEN_ON) return
+            // the start-up volume only after a real stop (screen off for a minute or more), not after a quick screen tap off/on
+            if (offAt == 0L || System.currentTimeMillis() - offAt >= 60_000L) Controls.startVolume(c)
+            Thread { Controls.applySound(c) }.start()
+            if (Hub.mainVisible && ready) Hub.jsMain("window.ignition&&ignition()")
+            else wokeAt = System.currentTimeMillis()
+        }
+    }
+
+    /** Weather while the home screen stays up for a long drive. */
+    private val wxTick: Runnable = object : Runnable {
+        override fun run() {
+            Weather.refresh(this@MainActivity)
+            ui.postDelayed(this, 10 * 60_000L)
+        }
     }
 
     /** Apps installed or removed: rebuild the list. */
@@ -124,14 +179,32 @@ class MainActivity : ComponentActivity() {
                 .put("calls", CarData.has(this, Manifest.permission.READ_CALL_LOG))
                 .put("notif", MediaListener.enabled(this))
                 .put("overlay", Settings.canDrawOverlays(this))
+                .put("phone", MusicSources.phoneName())
+                .put("eq", Controls.eqSupported(this))
+                .put("wifiOn", wifiOn())
+                .put("wifiName", wifiName())
+                .put("btOn", btOn())
+                .put("btName", MusicSources.phoneName())
+                .put("import", true)
                 .put("version", BuildConfig.VERSION_CODE)
                 .put("web", maxOf(Prefs.get(this).getInt("webVersion", 0), Web.bundledVersion(this)))
             Hub.jsMain("window.setHostState&&setHostState($state)")
+            Weather.refresh(this)
             } finally {
                 pushing = false
             }
         }.start()
     }
+
+    private fun wifi() = applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
+    private fun wifiOn(): Boolean = try { wifi().isWifiEnabled } catch (e: Exception) { false }
+    /** The network's name; Android hides it without location permission, then it stays empty. */
+    @Suppress("DEPRECATION")
+    private fun wifiName(): String = try {
+        if (!wifiOn()) "" else (wifi().connectionInfo?.ssid ?: "").trim('"').takeIf { it.isNotEmpty() && it != "<unknown ssid>" } ?: ""
+    } catch (e: Exception) { "" }
+    @Suppress("DEPRECATION")
+    private fun btOn(): Boolean = try { android.bluetooth.BluetoothAdapter.getDefaultAdapter()?.isEnabled == true } catch (e: Exception) { false }
 
     private fun askPermissions() {
         val want = mutableListOf(
@@ -142,6 +215,8 @@ class MainActivity : ComponentActivity() {
             Manifest.permission.CALL_PHONE
         )
         if (Build.VERSION.SDK_INT >= 33) want += Manifest.permission.POST_NOTIFICATIONS
+        // contacts files (.vcf) in Download, Bluetooth or on a USB stick
+        else want += Manifest.permission.READ_EXTERNAL_STORAGE
         val missing = want.filter { !CarData.has(this, it) }
         if (missing.isNotEmpty()) perms.launch(missing.toTypedArray())
         else Prefs.get(this).edit().putBoolean("permAsked", true).apply()
@@ -152,15 +227,17 @@ class MainActivity : ComponentActivity() {
         val p = Prefs.get(this)
         if (!p.getBoolean("permAsked", false)) return
         when {
-            !Settings.canDrawOverlays(this) && !p.getBoolean("askedOverlay", false) -> {
-                p.edit().putBoolean("askedOverlay", true).apply()
+            // same rule as the notification access below; OverlayService shares the "askOverlayAt" time
+            !Settings.canDrawOverlays(this) && p.getInt("askOverlayN", 0) < 3 && Rules.mayAskAgain(System.currentTimeMillis(), p.getLong("askOverlayAt", 0L)) -> {
+                p.edit().putInt("askOverlayN", p.getInt("askOverlayN", 0) + 1).putLong("askOverlayAt", System.currentTimeMillis()).apply()
                 Hub.toast("אשר ל־Orbit Drive להופיע מעל אפליקציות, בשביל הפס התחתון מעל Waze")
-                ui.postDelayed({ if (Hub.mainVisible) Launcher.start(this, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }, 2200)
+                ui.postDelayed({ if (Hub.mainVisible) Launcher.settings(this, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }, 2200)
             }
-            !MediaListener.enabled(this) && !p.getBoolean("askedListener", false) -> {
-                p.edit().putBoolean("askedListener", true).apply()
+            // asked again on later starts while it is missing: at most once an hour and 3 times in all (the unit check keeps a button for it)
+            !MediaListener.enabled(this) && p.getInt("askListenerN", 0) < 3 && Rules.mayAskAgain(System.currentTimeMillis(), p.getLong("askListenerAt", 0L)) -> {
+                p.edit().putInt("askListenerN", p.getInt("askListenerN", 0) + 1).putLong("askListenerAt", System.currentTimeMillis()).apply()
                 Hub.toast("אשר גישה להתראות, כדי שנראה איזה שיר מתנגן ונשלוט בו")
-                ui.postDelayed({ if (Hub.mainVisible) Launcher.start(this, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, 2200)
+                ui.postDelayed({ if (Hub.mainVisible) Launcher.settings(this, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, 2200)
             }
         }
     }
@@ -168,9 +245,17 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Hub.mainVisible = true
-        Hub.barNext = false
+        Hub.ownSettingsOpen = false
         hideBars()
         OverlayService.hide()
+        // Android sometimes forgets to start the music listener after an update or a crash: ask for it again
+        if (MediaListener.enabled(this)) try {
+            android.service.notification.NotificationListenerService.requestRebind(android.content.ComponentName(this, MediaListener::class.java))
+        } catch (e: Exception) {}
+        if (ready && wokeAt > 0) {
+            if (System.currentTimeMillis() - wokeAt < 120_000L) Hub.jsMain("window.ignition&&ignition()")
+            wokeAt = 0L
+        }
         if (ready) {
             pushData()
             ui.removeCallbacks(setupRun)
@@ -189,12 +274,12 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
-    /** Orbit opened an app (Waze, CarPlay, music...) and went to the back: make sure the bar is over it.
-     *  Not for settings screens, and not when the screen just went off. */
+    /** Another app came to the front (opened from Orbit, the unit's own launcher or a notification): the bar goes over it.
+     *  Not over a settings screen Orbit opened, and not when the screen just went off. */
     override fun onStop() {
         super.onStop()
         val awake = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive
-        if (Hub.barNext && awake && !isFinishing && !isChangingConfigurations && Settings.canDrawOverlays(this)) OverlayService.show(this)
+        if (Rules.barAllowed(Hub.ownSettingsOpen, awake, isFinishing || isChangingConfigurations)) OverlayService.show(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -255,6 +340,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         try { unregisterReceiver(pkgReceiver) } catch (e: Exception) {}
+        try { unregisterReceiver(wakeReceiver) } catch (e: Exception) {}
+        ui.removeCallbacks(wxTick)
         if (Hub.main === web) Hub.main = null
         web.destroy()
         super.onDestroy()
