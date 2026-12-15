@@ -17,14 +17,78 @@ object Controls {
             "brightness" -> v.toDoubleOrNull()?.let { brightness(ctx, it.toInt()) }
             "vol" -> v.toDoubleOrNull()?.let { volume(ctx, it.toInt()) }
             "volStep" -> v.toDoubleOrNull()?.let { VolumeWatcher.step(ctx, it.toInt()) }
-            "wifi" -> Launcher.start(ctx, Intent(if (android.os.Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS))
-            "bt" -> Launcher.start(ctx, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            "wifi" -> Launcher.settings(ctx, Intent(if (android.os.Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS))
+            "bt" -> Launcher.settings(ctx, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             "hot" -> Launcher.open(ctx, "hotspot")
-            "data" -> Launcher.start(ctx, Intent(if (android.os.Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIRELESS_SETTINGS))
+            "data" -> Launcher.settings(ctx, Intent(if (android.os.Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIRELESS_SETTINGS))
             "dnd" -> dnd(ctx, v == "true")
+            "beep" -> touchSounds(ctx, v == "true")
         }
         Prefs.get(ctx).edit().putString("cfg_$key", v).apply()
         if (key == "navApp") Prefs.get(ctx).edit().putString("navApp", v).apply()
+        if (key == "eq" || key == "bass" || key == "treble") applySound(ctx)
+    }
+
+    // ---------- sound: the unit's global equaliser and bass (audio session 0) ----------
+
+    private var eq: android.media.audiofx.Equalizer? = null
+    private var bb: android.media.audiofx.BassBoost? = null
+    private var eqTried = false
+
+    /** Many head units let any app set the global equaliser; some refuse. The page shows the EQ rows only when this is true. */
+    @Synchronized fun eqSupported(ctx: Context): Boolean {
+        openEq(ctx)
+        return eq != null
+    }
+
+    @Synchronized private fun openEq(ctx: Context) {
+        if (eqTried) return
+        eqTried = true
+        eq = try { android.media.audiofx.Equalizer(0, 0).apply { enabled = true } } catch (e: Throwable) { Errors.add(ctx, "equaliser: " + e.message); null }
+        bb = try { android.media.audiofx.BassBoost(0, 0).takeIf { it.strengthSupported }?.apply { enabled = true } } catch (e: Throwable) { null }
+    }
+
+    /** Puts the saved equaliser, treble and bass on the unit (at start, on wake, and when a setting changes). */
+    @Synchronized fun applySound(ctx: Context) {
+        openEq(ctx)
+        val p = Prefs.get(ctx)
+        eq?.let { e ->
+            try {
+                val page = (p.getString("cfg_eq", "") ?: "").trim('[', ']').split(',').mapNotNull { it.trim().toDoubleOrNull() }.ifEmpty { List(10) { 0.0 } }
+                val treble = p.getString("cfg_treble", "0")?.toDoubleOrNull() ?: 0.0
+                val range = e.bandLevelRange
+                for (b in 0 until e.numberOfBands) {
+                    val fc = e.getCenterFreq(b.toShort()) / 1000.0
+                    val mb = (Rules.eqLevel(page, fc, treble) * 100).toInt().coerceIn(range[0].toInt(), range[1].toInt())
+                    e.setBandLevel(b.toShort(), mb.toShort())
+                }
+            } catch (ex: Throwable) { Errors.add(ctx, "equaliser: " + ex.message) }
+        }
+        val bass = p.getString("cfg_bass", "0")?.toDoubleOrNull() ?: 0.0
+        try { bb?.setStrength((bass.coerceIn(0.0, 10.0) * 100).toInt().toShort()) } catch (ex: Throwable) {}
+    }
+
+    /** The car started or woke up: the volume the user chose for the start, if they chose one. */
+    fun startVolume(ctx: Context) {
+        val v = Prefs.get(ctx).getString("cfg_startVol", null)?.toDoubleOrNull() ?: return
+        volume(ctx, v.toInt())
+    }
+
+    private fun touchSounds(ctx: Context, on: Boolean) {
+        if (!Settings.System.canWrite(ctx)) { askWrite(ctx); return }
+        try {
+            Settings.System.putInt(ctx.contentResolver, Settings.System.SOUND_EFFECTS_ENABLED, if (on) 1 else 0)
+            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if (on) am.loadSoundEffects() else am.unloadSoundEffects()
+        } catch (e: Exception) { Errors.add(ctx, "touch sounds: " + e.message) }
+    }
+
+    private fun askWrite(ctx: Context) {
+        val prefs = Prefs.get(ctx)
+        if (!Rules.mayAskAgain(System.currentTimeMillis(), prefs.getLong("askWriteAt", 0L))) return
+        prefs.edit().putLong("askWriteAt", System.currentTimeMillis()).apply()
+        Hub.toast("כדי לשנות הגדרות של כל המכשיר (בהירות, צלילי מגע), אשר את Orbit Drive במסך שנפתח")
+        Launcher.settings(ctx, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + ctx.packageName)))
     }
 
     private fun brightness(ctx: Context, pct: Int) {
@@ -39,12 +103,7 @@ object Controls {
                 lp.screenBrightness = p / 100f
                 a.window.attributes = lp
             }
-            val prefs = Prefs.get(ctx)
-            if (!prefs.getBoolean("askedWrite", false)) {
-                prefs.edit().putBoolean("askedWrite", true).apply()
-                Hub.toast("כדי לשנות את הבהירות של כל המכשיר, אשר את Orbit Drive במסך שנפתח")
-                Launcher.start(ctx, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + ctx.packageName)))
-            }
+            askWrite(ctx)
         }
     }
 
@@ -59,12 +118,12 @@ object Controls {
         if (nm.isNotificationPolicyAccessGranted) {
             nm.setInterruptionFilter(if (on) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALL)
         } else {
-            Launcher.start(ctx, Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+            Launcher.settings(ctx, Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
         }
     }
 
     fun media(ctx: Context, cmd: String, arg: String) {
-        val c = MediaListener.controller
+        val c = MusicSources.controller
         when (cmd) {
             "play", "pause", "next", "prev", "toggle" -> {
                 if (c != null) {
@@ -77,6 +136,8 @@ object Controls {
                         else -> if (c.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING) t.pause() else t.play()
                     }
                 } else {
+                    // nothing to control directly (Bluetooth or maker player): send the media keys, as the wheel buttons do
+                    MusicSources.mark("keys")
                     val code = when (cmd) {
                         "play" -> KeyEvent.KEYCODE_MEDIA_PLAY
                         "pause" -> KeyEvent.KEYCODE_MEDIA_PAUSE
@@ -97,7 +158,7 @@ object Controls {
             "queue" -> arg.toLongOrNull()?.let { c?.transportControls?.skipToQueueItem(it) }
             "source" -> when (arg) {
                 "spotify" -> Launcher.launch(ctx, "spotify")
-                "apple" -> Launcher.launchPkg(ctx, "com.apple.android.music") || Launcher.launchPkg(ctx, Launcher.findPkg(ctx, listOf("carplay", "zlink", "carlink", "autokit")))
+                "apple" -> Launcher.launchPkg(ctx, "com.apple.android.music") || Launcher.launchPkg(ctx, Launcher.findPkg(ctx, Rules.CARPLAY))
                 "ytm" -> Launcher.launch(ctx, "ytm")
                 "bt" -> Launcher.launch(ctx, "btmusic")
                 "usb" -> Launcher.launch(ctx, "music")

@@ -74,7 +74,7 @@ object Web {
                     Hub.activity?.get()?.recreate()
                 } else if (Hub.overlay === view) {
                     Hub.overlay = null
-                    OverlayService.hide()
+                    OverlayService.restart()
                 }
                 (view.parent as? android.view.ViewGroup)?.removeView(view)
                 view.destroy()

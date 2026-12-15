@@ -10,17 +10,21 @@ import org.json.JSONObject
 object Diag {
     fun run(ctx: Context): String {
         val out = JSONArray()
-        fun add(name: String, ok: Boolean, info: String) {
-            out.put(JSONObject().put("name", name).put("ok", ok).put("info", info))
+        /** fix: a key for Launcher.open that leads to the screen that fixes this row (shown as a button when the row fails). */
+        fun add(name: String, ok: Boolean, info: String, fix: String = "") {
+            val o = JSONObject().put("name", name).put("ok", ok).put("info", info)
+            if (fix.isNotEmpty()) o.put("fix", fix)
+            out.put(o)
         }
 
         val hasPpl = CarData.has(ctx, Manifest.permission.READ_CONTACTS)
         val ppl = JSONArray(CarData.contacts(ctx)).length()
-        add("אנשי קשר", ppl > 0, if (!hasPpl) "אין הרשאה" else if (ppl == 0) "0, אולי שמורים רק אצל היצרן" else "$ppl אנשי קשר")
-
+        add("אנשי קשר (אחרי איחוד)", ppl > 0, if (!hasPpl) "אין הרשאה" else if (ppl == 0) "0 מכל המקורות. אפשר לייבא קובץ vcf ממסך הטלפון" else "$ppl אנשי קשר", if (!hasPpl) "app-settings" else "")
+        // one row per place contacts come from, with how many each gave
+        for ((name, n) in synchronized(CarData) { LinkedHashMap(CarData.contactSources) }) add("אנשי קשר · $name", n > 0, if (n < 0) "נכשל (ראה שגיאות)" else "$n")
         val pb = Prefs.get(ctx).getString("pbSource", "") ?: ""
         val prov = CarData.makerProviders(ctx)
-        add("ספר טלפונים של המכשיר", pb.isNotEmpty(), if (pb.isNotEmpty()) pb else if (prov.isEmpty()) "לא נמצא" else prov.joinToString(", "))
+        add("ספר טלפונים של המכשיר", pb.isNotEmpty(), if (pb.isNotEmpty()) pb else if (prov.isEmpty()) "לא נמצא" else "נמצא אבל ריק: " + prov.joinToString(", "))
 
         val hasLog = CarData.has(ctx, Manifest.permission.READ_CALL_LOG)
         val rec = JSONArray(CarData.recents(ctx)).length()
@@ -39,10 +43,26 @@ object Diag {
         val cp = Launcher.findPkg(ctx, Launcher.FIND.getValue("carplay"))
         add("CarPlay", cp != null, cp ?: "לא נמצא")
 
-        add("הפס מעל אפליקציות", Settings.canDrawOverlays(ctx), if (Settings.canDrawOverlays(ctx)) "מאושר" else "צריך אישור")
-        add("השיר שמתנגן", MediaListener.enabled(ctx), if (MediaListener.enabled(ctx)) "מאושר" else "צריך אישור גישה להתראות")
+        add("הופעה מעל אפליקציות", Settings.canDrawOverlays(ctx), if (Settings.canDrawOverlays(ctx)) "מאושר, הפס יופיע מעל כל אפליקציה" else "חסר אישור, בלעדיו אין פס תחתון", "overlay")
+        val lis = MediaListener.enabled(ctx)
+        add("גישה להתראות", lis, if (lis) "מאושר: רואים כל נגן, כולל CarPlay" else "חסר. בלעדיה רק בלוטות' ושידורי היצרן. אם האפשרות אפורה: הגדרות > אפליקציות > Orbit Drive > ⋮ > אפשר הגדרות מוגבלות", "notif")
+        val sp = MediaListener.sessionPackages()
+        add("נגנים פעילים עכשיו", sp.isNotEmpty(), if (sp.isEmpty()) (if (lis) "אין נגן פעיל" else "צריך גישה להתראות") else sp.joinToString(", "))
+        for ((name, ok, info) in MusicSources.report()) add(name, ok, info)
+        val phone = MusicSources.phoneName()
+        add("טלפון מחובר בבלוטות'", phone.isNotEmpty(), phone.ifEmpty { "לא זוהה חיבור מאז ההדלקה" })
+        add("TWUtil של Topway", true, if (MusicSources.twUtilPresent()) "קיים במכשיר (לא בשימוש, כדי לא לשנות הגדרות ברכב)" else "לא קיים")
         add("בהירות המכשיר", Settings.System.canWrite(ctx), if (Settings.System.canWrite(ctx)) "מאושר" else "רק בתוך Orbit")
-        add("קול הברכה", Speech.ready(), if (Speech.voiceName.isNotEmpty()) Speech.voiceName else "קול ברירת מחדל")
+        val female = Speech.isFemale()
+        add("קול הברכה", Speech.ready() && female,
+            if (!Speech.ready()) "מנוע הדיבור עוד לא מוכן" else if (female) "קול: ${Speech.voiceName}" else "קול: ${Speech.voiceName.ifEmpty { "ברירת מחדל" }}. אין קול נשי מותקן: התקן קולות של Google (אנגלית)", "tts")
+        val eqOk = Controls.eqSupported(ctx)
+        add("אקולייזר ובס של המכשיר", eqOk, if (eqOk) "פעיל: ההגדרות בצליל עובדות" else "המכשיר לא מאפשר. שורות האקולייזר מוסתרות")
+        val wxAt = Prefs.get(ctx).getLong("wxAt", 0L)
+        add("מזג אוויר", wxAt > 0 && System.currentTimeMillis() - wxAt < 3 * 3600_000L,
+            if (wxAt == 0L) "עוד לא התקבל (צריך אינטרנט ומיקום)" else "עודכן " + android.text.format.DateFormat.format("HH:mm dd/MM", wxAt))
+        val lastGreet = Prefs.get(ctx).getLong("lastGreet", 0L)
+        add("ברכה אחרונה", lastGreet > 0, if (lastGreet == 0L) "עוד לא" else android.text.format.DateFormat.format("HH:mm dd/MM", lastGreet).toString() + " · בכל התנעה, לא יותר מפעם ב-5 דקות")
 
         val media = Errors.seenList(ctx, "mediaSeen")
         add("מקורות מוזיקה שזוהו", media.isNotEmpty(), if (media.isEmpty()) "עוד לא זוהה נגן. הפעל שיר ובדוק שוב" else media.joinToString(", "))

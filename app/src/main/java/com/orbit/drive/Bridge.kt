@@ -27,4 +27,14 @@ class Bridge(ctx: Context) {
     @JavascriptInterface fun diagAsync() { Thread { val r = try { Diag.run(app) } catch (e: Exception) { "[]" }; Hub.jsMain("window.onDiag&&onDiag($r)") }.start() }
     @JavascriptInterface fun log(msg: String) { Errors.add(app, msg) }
     @JavascriptInterface fun bootOk() { Hub.booted = true }
+    /** The page asks before it speaks the greeting: once per 5 minutes (Rules.shouldGreet). Saying yes counts as greeting now. */
+    @JavascriptInterface fun greetOk(): Boolean {
+        val p = Prefs.get(app)
+        val now = System.currentTimeMillis()
+        if (!Rules.shouldGreet(now, p.getLong("lastGreet", 0L))) return false
+        p.edit().putLong("lastGreet", now).apply()
+        return true
+    }
+    /** Opens the file picker for a contacts file (.vcf). */
+    @JavascriptInterface fun pickContacts() { ui.post { (Hub.activity?.get() as? MainActivity)?.pickContacts() } }
 }

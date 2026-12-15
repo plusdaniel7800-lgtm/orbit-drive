@@ -18,8 +18,8 @@ object Hub {
     var lastNow: String? = null
     var lastLoc: Location? = null
     var mainVisible = false
-    /** Orbit just opened another app on purpose (Waze, music...): that app gets the bar. */
-    @Volatile var barNext = false
+    /** Orbit itself opened a settings screen (Wi-Fi, Bluetooth, approvals): no bar over it. */
+    @Volatile var ownSettingsOpen = false
     private val ui = Handler(Looper.getMainLooper())
 
     /** Runs JavaScript in both screens. */

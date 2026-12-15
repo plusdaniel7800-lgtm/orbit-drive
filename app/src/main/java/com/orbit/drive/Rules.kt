@@ -1,0 +1,166 @@
+package com.orbit.drive
+
+/**
+ * The app's decisions, kept free of Android so they can be tested on the computer (RulesTest).
+ * Everything here is pure: same input, same answer.
+ */
+object Rules {
+    private const val HOUR = 3_600_000L
+
+    /** The bar goes over whatever app is now in front, except a settings screen Orbit itself opened,
+     *  and never when the screen is off or Orbit is closing. */
+    fun barAllowed(ownSettingsOpen: Boolean, screenOn: Boolean, finishing: Boolean): Boolean =
+        !ownSettingsOpen && screenOn && !finishing
+
+    /** A missing approval (overlay, notification access) is asked for again, but not more than once an hour. */
+    fun mayAskAgain(nowMs: Long, lastAskMs: Long): Boolean = nowMs - lastAskMs >= HOUR
+
+    /** Words in a package name that mark a music or Bluetooth player (the unit's own, CarPlay boxes, Chinese BT stacks). */
+    private val MUSIC_WORDS = listOf(
+        "music", "btmusic", "bluetooth", "a2dp", "zlink", "tlink", "carplay", "carlink", "autokit",
+        "audio", "media", "player", "dofun", ".bt", "com.tw.", "gocsdk", "goodocom"
+    )
+
+    fun isMusicSource(pkg: String): Boolean {
+        val p = pkg.lowercase()
+        return MUSIC_WORDS.any { p.contains(it) }
+    }
+
+    /** A player's song stays on screen while it plays or is paused. Stopped, none (0), error (7) or no song name: clear it,
+     *  which is what happens when the phone disconnects in the middle of a song. */
+    fun keepSong(state: Int, title: String): Boolean =
+        title.isNotBlank() && state != 0 && state != 1 && state != 7
+
+    /** Several sources may know the song at once; the first one in priority order that has a name wins. */
+    fun pickTrack(byPriority: List<Track?>): Track? = byPriority.firstOrNull { it != null && it.title.isNotBlank() }
+
+    /** The spoken greeting: on every ignition, but not twice within 5 minutes (a quick stop, a screen flicker, a reload).
+     *  A "last time" in the future means the clock jumped back: greet. */
+    fun shouldGreet(nowMs: Long, lastMs: Long): Boolean = nowMs - lastMs >= 300_000L || lastMs > nowMs
+
+    /** Words that find the unit's CarPlay app, in order. This unit's box is TLINK, shown by the firmware as ZLINK. */
+    val CARPLAY = listOf("carplay", "tlink", "zlink", "carlink", "autokit", "carbit")
+
+    fun isCarplay(pkgOrLabel: String): Boolean {
+        val p = pkgOrLabel.lowercase()
+        return CARPLAY.any { p.contains(it) }
+    }
+
+    /** The page's 10 equaliser bands (Hz). */
+    private val EQ_HZ = doubleArrayOf(31.25, 62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
+
+    /**
+     * The unit's equaliser has its own bands (often 5). For one of them, centred at fcHz, the level in dB:
+     * the page's curve read at that frequency (straight lines between bands, in octaves), plus the treble
+     * setting faded in from 2 kHz (none) to 8 kHz (all of it). Never past ±12 dB.
+     */
+    fun eqLevel(pageDb: List<Double>, fcHz: Double, trebleDb: Double): Double {
+        val x = kotlin.math.log2(fcHz.coerceIn(EQ_HZ.first(), EQ_HZ.last()))
+        var v = pageDb.getOrElse(EQ_HZ.size - 1) { 0.0 }
+        for (i in 0 until EQ_HZ.size - 1) {
+            val a = kotlin.math.log2(EQ_HZ[i])
+            val b = kotlin.math.log2(EQ_HZ[i + 1])
+            if (x <= b) {
+                val t = (x - a) / (b - a)
+                v = pageDb.getOrElse(i) { 0.0 } * (1 - t) + pageDb.getOrElse(i + 1) { 0.0 } * t
+                break
+            }
+        }
+        val w = ((kotlin.math.log2(fcHz) - kotlin.math.log2(2000.0)) / 2.0).coerceIn(0.0, 1.0)
+        return (v + trebleDb * w).coerceIn(-12.0, 12.0)
+    }
+
+    /** open-meteo's answer → what the page's setWeather takes: {"t","code","tomorrow":[max,code],"next":[max,code]}; null if unusable. */
+    fun weatherFor(api: String): String? {
+        val cur = Regex("\"current\"\\s*:\\s*\\{([^}]*)\\}").find(api)?.groupValues?.get(1) ?: return null
+        val t = Regex("\"temperature_2m\"\\s*:\\s*(-?[0-9.]+)").find(cur)?.groupValues?.get(1)?.toDoubleOrNull() ?: return null
+        val code = Regex("\"weather_code\"\\s*:\\s*([0-9]+)").find(cur)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val daily = Regex("\"daily\"\\s*:\\s*\\{(.*?)\\}").find(api)?.groupValues?.get(1) ?: ""
+        fun arr(name: String) = Regex("\"$name\"\\s*:\\s*\\[([^\\]]*)\\]").find(daily)?.groupValues?.get(1)?.split(',')?.map { it.trim() } ?: emptyList()
+        val max = arr("temperature_2m_max").map { it.toDoubleOrNull() }
+        val codes = arr("weather_code").map { it.toIntOrNull() ?: 0 }
+        fun day(i: Int): String = max.getOrNull(i)?.let { "[$it,${codes.getOrElse(i) { 0 }}]" } ?: "null"
+        return "{\"t\":$t,\"code\":$code,\"tomorrow\":${day(1)},\"next\":${day(2)}}"
+    }
+
+    /** The same phone number written differently (050-…, +97250…) ends in the same 9 digits. */
+    fun numberKey(number: String): String = number.filter { it.isDigit() }.takeLast(9)
+
+    /** Contacts from several places, in priority order: one entry per number, the first name seen wins. */
+    fun mergeContacts(lists: List<List<Pair<String, String>>>): List<Pair<String, String>> {
+        val seen = HashSet<String>()
+        val out = ArrayList<Pair<String, String>>()
+        for (list in lists) for ((name, number) in list) {
+            if (name.isBlank()) continue
+            val k = numberKey(number)
+            if (k.isEmpty() || !seen.add(k)) continue
+            out += name.trim() to number.trim()
+        }
+        return out
+    }
+
+    /**
+     * Reads a contacts file (.vcf, as phones and Bluetooth units export it: vCard 2.1, 3.0 or 4.0).
+     * Gives one (name, number) pair per phone number, in file order. Handles folded lines,
+     * quoted-printable text (Hebrew names from many phones) and cards that have only N: and no FN:.
+     */
+    fun parseVcf(text: String): List<Pair<String, String>> {
+        // 1. unfold: a line starting with a space or tab continues the one before it
+        val raw = text.replace("\r\n", "\n").replace('\r', '\n').split('\n')
+        val lines = ArrayList<String>()
+        for (l in raw) {
+            if ((l.startsWith(" ") || l.startsWith("\t")) && lines.isNotEmpty()) lines[lines.size - 1] = lines.last() + l.substring(1)
+            // quoted-printable soft line break: the line ends with '=' and goes on in the next one
+            else if (lines.isNotEmpty() && lines.last().contains("QUOTED-PRINTABLE", true) && lines.last().endsWith("=")) lines[lines.size - 1] = lines.last().dropLast(1) + l
+            else lines += l
+        }
+        val out = ArrayList<Pair<String, String>>()
+        var fn = ""
+        var n = ""
+        val tels = ArrayList<String>()
+        for (line in lines) {
+            val colon = line.indexOf(':')
+            if (colon < 0) continue
+            val head = line.substring(0, colon)
+            val value = line.substring(colon + 1)
+            val parts = head.split(';')
+            val prop = parts[0].substringAfterLast('.').uppercase()
+            val params = parts.drop(1).map { it.uppercase() }
+            when (prop) {
+                "BEGIN" -> { fn = ""; n = ""; tels.clear() }
+                "FN" -> fn = vcfText(value, params)
+                "N" -> {
+                    val f = vcfText(value, params).split(';')
+                    n = listOf(f.getOrElse(1) { "" }, f.getOrElse(2) { "" }, f.getOrElse(0) { "" }).filter { it.isNotBlank() }.joinToString(" ")
+                }
+                "TEL" -> value.trim().removePrefix("tel:").trim().let { if (it.any { c -> c.isDigit() }) tels += it }
+                "END" -> {
+                    val name = fn.ifBlank { n }.trim()
+                    if (name.isNotEmpty()) for (t in tels) out += name to t
+                    fn = ""; n = ""; tels.clear()
+                }
+            }
+        }
+        return out
+    }
+
+    private fun vcfText(value: String, params: List<String>): String {
+        val qp = params.any { it == "QUOTED-PRINTABLE" || it == "ENCODING=QUOTED-PRINTABLE" }
+        if (!qp) return value.replace("\\,", ",").replace("\\;", ";").replace("\\n", " ").replace("\\\\", "\\").trim()
+        val bytes = java.io.ByteArrayOutputStream()
+        var i = 0
+        while (i < value.length) {
+            val c = value[i]
+            if (c == '=' && i + 2 < value.length && value.substring(i + 1, i + 3).all { it.isDigit() || it.uppercaseChar() in 'A'..'F' }) {
+                bytes.write(value.substring(i + 1, i + 3).toInt(16)); i += 3
+            } else {
+                bytes.write(c.toString().toByteArray(Charsets.UTF_8)); i++
+            }
+        }
+        val charset = params.firstOrNull { it.startsWith("CHARSET=") }?.substringAfter('=') ?: "UTF-8"
+        return try { String(bytes.toByteArray(), charset(charset)).trim() } catch (e: Exception) { String(bytes.toByteArray(), Charsets.UTF_8).trim() }
+    }
+}
+
+/** A song as one source reports it. src: which source (for the unit check). */
+data class Track(val title: String, val artist: String, val app: String, val src: String)

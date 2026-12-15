@@ -64,4 +64,10 @@ object Speech : TextToSpeech.OnInitListener {
     }
 
     fun ready() = ready
+
+    /** The chosen voice is one of the known female voices (or says so in its name). */
+    fun isFemale(): Boolean {
+        val n = voiceName.lowercase()
+        return n.isNotEmpty() && (FEMALE.any { n.startsWith(it) } || n.contains("female"))
+    }
 }

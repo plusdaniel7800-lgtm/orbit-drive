@@ -14,7 +14,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:4px}
 #ui>*{position:absolute}
 canvas{display:block}
 .bg{inset:0}
-#g0,#g1{left:0;top:0;pointer-events:none}
+#g0,#g1,#rc0,#rc1{left:0;top:0;pointer-events:none}#rc0,#rc1{opacity:var(--rf,1)}#rc1{z-index:30}
 #g1{z-index:30}
 /* car */
 #car{z-index:20;cursor:pointer}
@@ -61,8 +61,8 @@ canvas{display:block}
 .dots [aria-pressed=true] i{opacity:1;box-shadow:0 0 0 3px #050608,0 0 0 5px rgb(var(--d))}
 .txt{height:44px;padding:0 14px;font-size:18px;color:#c3c8d0;direction:rtl;border-radius:22px}.txt[aria-pressed=true]{color:#fff;background:rgba(var(--c),.38)}
 /* off -> on */
-.bg,#g0,#g1,.sys,.spd,.wx,.card{transition:opacity 1s .5s}
-.off .bg,.off #g0,.off #g1,.off .sys,.off .spd,.off .wx,.off .card,.off .clock{opacity:0}
+.bg,#g0,#g1,#rc0,#rc1,.sys,.spd,.wx,.card{transition:opacity 1s .5s}
+.off .bg,.off #g0,.off #g1,.off #rc0,.off #rc1,.off .sys,.off .spd,.off .wx,.off .card,.off .clock{opacity:0}
 .off .sys,.off .card,.off .app{pointer-events:none}
 .off #cv{filter:brightness(.06)}
 .app{transition:opacity .4s}.off .app{opacity:0}.off .app .in{transform:scale(.3)}
@@ -329,7 +329,7 @@ canvas{display:block}
 .r .spd{transform-origin:0 0;transition:opacity 1s .5s,transform .6s}.r.drive .spd{transform:none}.r .wx{transition:opacity 1s .5s,transform .6s}.r.drive .wx{transform:translateY(24px)}
 .r #drv{position:absolute;left:24px;top:636px;height:60px;border-radius:30px;padding:0 30px;font-size:21px;font-weight:600;color:#fff;background:rgba(24,27,33,.92);border:1.5px solid rgba(255,255,255,.26)}.r #drv[aria-pressed=true]{background:linear-gradient(rgba(var(--c),.55),rgba(var(--c),.55)),#0b0d11;border-color:rgb(var(--c))}
 .r #car{transition:transform 1.3s cubic-bezier(.4,0,.2,1)}.r.zoom #car{transition-duration:.62s}.r.egg #car{transform:translateY(46px) scale(1.5)}
-.r .app{transition:opacity .6s}.r .card,.r .clock,.r .spd,.r .wx,.r .sys,.r #drv{transition:opacity .6s,transform .6s}.r.egg .app,.r.egg .card,.r.egg .clock,.r.egg .spd,.r.egg .wx,.r.egg .sys,.r.egg #drv,.r.egg #g0,.r.egg #g1{opacity:0!important;pointer-events:none}
+.r .app{transition:opacity .6s}.r .card,.r .clock,.r .spd,.r .wx,.r .sys,.r #drv{transition:opacity .6s,transform .6s}.r.egg .app,.r.egg .card,.r.egg .clock,.r.egg .spd,.r.egg .wx,.r.egg .sys,.r.egg #drv,.r.egg #g0,.r.egg #g1,.r.egg #rc0,.r.egg #rc1{opacity:0!important;pointer-events:none}
 .r #cv{-webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}.r.egg #cv{-webkit-mask:radial-gradient(50% 50%,#000 62%,transparent);mask:radial-gradient(50% 50%,#000 62%,transparent)}
 /* ===== 2: portal ===== */
 .s2 .bg{background:linear-gradient(#0b0d12 0,#12151b 60%,#07080b 70%,#030405)}
@@ -355,7 +355,7 @@ canvas{display:block}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important;transition-delay:0s!important}}
 .still *{transition:none!important}
 #drv,#lg,#re{display:none!important}
-#demofast{position:absolute;left:22px;top:14px;z-index:40;font:600 15px system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:7px 16px;backdrop-filter:blur(8px)}#demofast.on{background:rgba(var(--acc,255,42,64),.35);border-color:rgba(255,80,80,.8)}#ui.off #demofast,#ui.egg #demofast{display:none}.unit .wx{display:none}.en #dock{direction:ltr}
+#demofast{position:absolute;left:22px;top:14px;z-index:40;font:600 15px system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:7px 16px;backdrop-filter:blur(8px)}#demofast.on{background:rgba(var(--acc,255,42,64),.35);border-color:rgba(255,80,80,.8)}#ui.off #demofast,#ui.egg #demofast{display:none}.unit .wx{display:none}.unit.wxon .wx{display:block}.en #dock{direction:ltr}
 .card .n,.card .r,#dock .ms b,#dock .ms span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#dock .ms{min-width:0;max-width:330px}#dock .ms>div{min-width:0}#dock .ms i{flex:none}
 .mi h2,.mi .ar{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.q{max-height:150px;overflow:hidden}
 .en .mo,.en .rd,.en .oc{left:auto;right:60px}.en .mtime{left:auto;right:60px}.en #musp h1{right:auto;left:60px;direction:ltr}
@@ -364,6 +364,7 @@ canvas{display:block}
 <body>
 <div id="ui" class="off s1 r">
   <div class="bg"></div>
+  <canvas id="rc0" width="1280" height="720"></canvas>
   <canvas id="g0" width="1280" height="720"></canvas>
   <div class="clock"><b id="tm"></b><span id="dt"></span></div>
   <div class="hello" aria-live="polite"><b id="h1"></b><span id="h2"></span></div>
@@ -372,6 +373,7 @@ canvas{display:block}
   <div class="card"><div class="w"><div class="n" id="sn"></div><div class="r" id="sr"></div><div class="bar"><i id="pb"></i></div></div>
     <div class="ctl"><button id="pv" aria-label="השיר הקודם"><svg viewBox="0 0 24 24"><path d="M6 5h2.500v14H6zM19 5v14L9 12z"/></svg></button><button id="pl" aria-label="נגן או השהה"><svg viewBox="0 0 24 24"><path id="pi"/></svg></button><button id="nx" aria-label="השיר הבא"><svg viewBox="0 0 24 24"><path d="M15.500 5H18v14h-2.500zM5 5v14l10-7z"/></svg></button></div></div>
   <div id="car"><canvas id="cv" role="img" aria-label="הרכב, אפשר לסובב באצבע"></canvas></div>
+  <canvas id="rc1" width="1280" height="720"></canvas>
   <canvas id="g1" width="1280" height="720"></canvas>
   <div class="sys"><div id="sysl"><button class="txt" id="lg"></button><button class="txt" id="re">הפעלה מחדש</button><button class="txt" id="drv" aria-pressed="false">מצב נסיעה</button></div><div class="dots" id="dots"></div></div>
   <div id="pick" role="dialog"><h3><i></i><span id="pkt"></span></h3><label id="pkh"></label><div class="sl" id="hue"><b></b></div><label id="pks"></label><div class="sl" id="sat"><b></b></div><div class="row"><button id="pkok"></button></div></div>
@@ -384,7 +386,7 @@ const S=1,R=true,$=i=>document.getElementById(i),ui=$('ui'),TAU=Math.PI*2,Q=new 
 /* Host bridge: the Android app injects window.CarHost {open(id), speak(text)}; without it this runs as a demo. */
 /* the Android app exposes window.CarNative (strings only); this wraps it into CarHost */
 if(!window.CarHost&&window.CarNative){const N=window.CarNative,j=v=>JSON.stringify(v===undefined?null:v),has=k=>{try{return typeof N[k]==='function'}catch(e){return false}},H={},S=v=>String(v==null?'':v),add=(k,f)=>{if(has(k))H[k]=(...a)=>{try{return f(...a)}catch(e){console.error(e)}}};
-  add('speak',(t,l)=>N.speak(S(t),l||'en-GB'));add('open',k=>N.open(S(k)));add('launch',id=>N.launch(S(id)));add('set',(k,v)=>N.set(S(k),j(v)));add('call',n=>N.call(S(n)));add('radio',(c,f)=>N.radio(S(c),S(f)));add('media',(c,a)=>N.media(S(c),S(a)));add('update',()=>N.update());add('navTo',(a,b)=>N.navTo(S(a),S(b)));add('lang',l=>N.lang(S(l)));add('home',k=>N.home(S(k)));add('dockSize',m=>N.dockSize(!!m));
+  add('speak',(t,l)=>N.speak(S(t),l||'en-GB'));add('open',k=>N.open(S(k)));add('launch',id=>N.launch(S(id)));add('set',(k,v)=>N.set(S(k),j(v)));add('call',n=>N.call(S(n)));add('radio',(c,f)=>N.radio(S(c),S(f)));add('media',(c,a)=>N.media(S(c),S(a)));add('update',()=>N.update());add('navTo',(a,b)=>N.navTo(S(a),S(b)));add('lang',l=>N.lang(S(l)));add('home',k=>N.home(S(k)));add('dockSize',m=>N.dockSize(!!m));if(has('greetOk'))H.greetOk=()=>{try{return N.greetOk()===true}catch(e){return true}};add('pickContacts',()=>N.pickContacts());
   if(has('diagAsync')||has('diag'))H.diag=()=>new Promise(ok=>{let done=false;const fin=d=>{if(!done){done=true;ok(Array.isArray(d)?d:[])}};window.onDiag=fin;setTimeout(()=>fin([]),9000);try{if(has('diagAsync'))N.diagAsync();else fin(JSON.parse(N.diag()||'[]'))}catch(e){fin([])}});
   window.CarHost=H}
 const host=window.CarHost||null,still=Q.has('still');
@@ -397,7 +399,7 @@ function setCust(){const a=hsv(cust.h,cust.s,1);RINGS.custom=[a,a.map(x=>Math.ro
 setCust();
 let ring=['ruby','ice','amber'][S-1];try{const r=localStorage['ring'+S];if(r in RINGS)ring=r}catch(e){}
 let A,B,K=1;const c=(k,a)=>`rgba(${k.join()},${a})`,mod=(a,n)=>((a%n)+n)%n,lerp=(a,b,t)=>a+(b-a)*t;
-function fit(){carBox=warpBox=null;if(Q.has('dock')){K=(+Q.get('w')||Math.max(innerWidth,screen.width))/1280;ui.style.left=(innerWidth-1280*K)+'px';ui.style.top=(innerHeight-720*K)+'px';ui.style.transformOrigin='0 0';ui.style.transform=`scale(${K})`;return}if(still){K=1;ui.style.left=ui.style.top=0;return}
+var dockW=0,dockMini=false,WX=null;function fit(){carBox=warpBox=null;if(Q.has('dock')){/* the bar window's own width (the app may report a wrong one); kept while the bar is small */if(!dockMini||!dockW)dockW=innerWidth;K=dockW/1280;ui.style.left=(innerWidth-1280*K)+'px';ui.style.top=(innerHeight-720*K)+'px';ui.style.transformOrigin='0 0';ui.style.transform=`scale(${K})`;return}if(still){K=1;ui.style.left=ui.style.top=0;return}
   /* the real visible size (some units report the layout size wrong at start), plus the user's own fine-tune from Settings > Display */
   const vv=window.visualViewport,de=document.documentElement,w=Math.round(Math.min(vv?vv.width:1e9,de.clientWidth||1e9,innerWidth)),h=Math.round(Math.min(vv?vv.height:1e9,de.clientHeight||1e9,innerHeight));
   let zoom=100,ox=0,oy=0;try{const c0=JSON.parse(localStorage.cfg||'{}');zoom=+c0.zoom||100;ox=+c0.ox||0;oy=+c0.oy||0}catch(e){}
@@ -616,6 +618,32 @@ void main(){ vec3 V=normalize(eye-w), N=normalize(n); vec3 alb=vec3(.02); float 
   C.mirrorAt = (x, y) => C.boxAt(x, y, [-80, 84, 80], [-30, 112, 100], 0, 1);
   C.exhaustAt = (x, y) => C.boxAt(x, y, [205, 28, -66], [228, 48, 66], 1, 0);
   C.size = (w, h) => { w = Math.round(w); h = Math.round(h); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } };
+  /* picture cache: the car drawn once per wheel position, then only shown (one textured square per frame).
+     Smooth turning wheels on the unit without drawing the whole car 30 times a second. */
+  const copy = prog(`in vec2 P; out vec2 q; void main(){ q=P*.5+.5; gl_Position=vec4(P,0.,1.); }`, `in vec2 q; uniform sampler2D s; out vec4 C; void main(){ C=texture(s,q); }`);
+  const slots = []; let fbo = null;
+  const target = (W, H) => { if (fbo && fbo.w === W && fbo.h === H) return fbo;
+    if (fbo) { gl.deleteFramebuffer(fbo.f); gl.deleteFramebuffer(fbo.r); gl.deleteRenderbuffer(fbo.c); gl.deleteRenderbuffer(fbo.d); }
+    const ns = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 1), f = gl.createFramebuffer(), c = gl.createRenderbuffer(), d = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, ns, gl.RGBA8, W, H);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, ns, gl.DEPTH_COMPONENT24, W, H);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, c); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); return fbo = { f, c, d, r: gl.createFramebuffer(), w: W, h: H }; };
+  C.forget = () => { for (const s of slots) if (s) s.ok = false; };
+  C.has = i => !!(slots[i] && slots[i].ok && slots[i].w === cv.width && slots[i].h === cv.height);
+  /* draw the car as it is now into picture i */
+  C.snap = i => { if (!loaded) return false; const W = cv.width, H = cv.height, o = target(W, H); let s = slots[i];
+    gl.activeTexture(gl.TEXTURE3);
+    if (!s || s.w !== W || s.h !== H) { if (s) gl.deleteTexture(s.t); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); s = slots[i] = { t, w: W, h: H, ok: false }; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, o.f); C.draw();
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, o.r); gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, s.t, 0);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, o.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); s.ok = true; return true; };
+  /* put picture i on the screen */
+  C.show = i => { const s = slots[i]; if (!s || !s.ok) return false; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(false); gl.useProgram(copy.p); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, s.t); gl.uniform1i(copy.u.s, 3);
+    gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.depthMask(true); return true; };
   return C;
 }
 
@@ -676,7 +704,7 @@ paint();
 
 /* ---------- demo data: speed and music (the Android app replaces these) ---------- */
 let drive=false,speed=0,sweep=0,play=true,pos=.3,song=0;
-let NOW=null;window.setNowPlaying=n=>{if(n&&typeof n==='object'){n=Object.assign({},n);for(const k of['title','artist','app'])if(k in n)n[k]=clean(n[k]);if('art' in n)n.art=imgOk(n.art);if(Array.isArray(n.queue))n.queue=n.queue.slice(0,5).map(q=>({id:+q.id||0,title:clean(q.title),artist:clean(q.artist)}));else delete n.queue;for(const k of['dur','pos'])if(k in n&&!isFinite(+n[k]))delete n[k]}else if(n)n=null;if(!n){NOW=null;play=false;pos=0;music();if(cur&&cur.k==='mus')buildMusic();if($('ext').classList.contains('on'))buildDock();return}if(n&&n.generic){if(!n.playing&&!(NOW&&NOW.generic)){play=false;music();return}n=Object.assign({},n,{title:tx(['מוזיקה מהטלפון','Music from your phone']),artist:tx(['מתנגן דרך בלוטות\'','Playing over Bluetooth'])})}if(n&&!String(n.title||'').trim()){NOW=null;play=!!n.playing;music();return}const same=NOW&&n&&NOW.title===n.title&&NOW.artist===n.artist;if(same&&!n.art&&NOW.art)n.art=NOW.art;NOW=n;if(seeking)return;if(typeof n.playing==='boolean')play=n.playing;if(n.pos!=null&&n.dur)pos=n.pos/n.dur;music();if(cur&&cur.k==='mus'&&!same)buildMusic();if($('ext').classList.contains('on')&&!same)buildDock()};
+let NOW=null;window.setNowPlaying=n=>{if(n&&typeof n==='object'){n=Object.assign({},n);for(const k of['title','artist','app'])if(k in n)n[k]=clean(n[k]);if('art' in n)n.art=imgOk(n.art);if(Array.isArray(n.queue))n.queue=n.queue.slice(0,5).map(q=>({id:+q.id||0,title:clean(q.title),artist:clean(q.artist)}));else delete n.queue;for(const k of['dur','pos'])if(k in n&&!isFinite(+n[k]))delete n[k]}else if(n)n=null;if(!n){NOW=null;play=false;pos=0;music();if(cur&&cur.k==='mus')buildMusic();if($('ext').classList.contains('on'))buildDock();return}if(n&&n.generic){if(!n.playing&&!(NOW&&NOW.generic)){play=false;music();return}n=Object.assign({},n,{title:clean(n.device)||tx(['מוזיקה מהטלפון','Music from your phone']),artist:tx(['מתנגן דרך בלוטות\'','Playing over Bluetooth'])})}if(n&&!String(n.title||'').trim()){NOW=null;play=!!n.playing;music();return}const same=NOW&&n&&NOW.title===n.title&&NOW.artist===n.artist;if(same&&!n.art&&NOW.art)n.art=NOW.art;NOW=n;if(seeking)return;if(typeof n.playing==='boolean')play=n.playing;if(n.pos!=null&&n.dur)pos=n.pos/n.dur;music();if(cur&&cur.k==='mus'&&!same)buildMusic();if($('ext').classList.contains('on')&&!same)buildDock()};
 function tx(a){return a[lang==='he'?0:1]}
 function music(){const S2=T().songs,idle=host&&!NOW;$('sn').textContent=NOW?NOW.title:idle?tx(['לא מתנגן כרגע','Nothing playing']):S2[song][0];$('sr').textContent=NOW?NOW.artist:idle?tx(['לחץ כדי לבחור מוזיקה','Tap to choose music']):S2[song][1];$('pi').setAttribute('d',play?'M7 5h3.500v14H7zM13.500 5H17v14h-3.500z':'M8 5v14l11-7z')}music();
 $('pl').onclick=()=>{play=!play;if(host&&host.media)host.media(play?'play':'pause');music()};$('nx').onclick=()=>{if(host&&host.media)return host.media('next');song=(song+1)%3;pos=0;music()};$('pv').onclick=()=>{if(host&&host.media)return host.media('prev');song=(song+2)%3;pos=0;music()};
@@ -721,15 +749,21 @@ function car(t,dt){if(!V)return;const b=t-bootAt,w=t-winkAt;
   if(b<2.6){const k=1-Math.pow(1-Math.min(1,b/2.5),3);V.yaw=REST+(S===3||R?-.55:2.7)*(1-k)}
   else if(egg||eo>0||chase>0){}
   else if(!hold){V.yaw+=yv*dt;yv*=Math.pow(.04,dt);if(t-idle>6){const d=mod(V.yaw-REST+Math.PI,TAU)-Math.PI;V.yaw=REST+d*Math.pow(.18,dt);yv=0}}
-  V.head=V.tail=b<1?flick(b):w<.9?(Math.floor(w/.18)%2?.05:1.25):1;if(drive)V.tail*=.55;V.spin=mod(V.spin+dt*Math.min(15,speed*.5+(b<1.7&&(S===3||R)?15*(1-b/1.7):0)),TAU);if(R)V.aim=66+Math.min(1,speed/60)*.5*Math.sin(t*8.3)*Math.sin(t*3.1);V.acc=A.map(v=>v/255);
+  V.head=V.tail=b<1?flick(b):w<.9?(Math.floor(w/.18)%2?.05:1.25):1;if(drive)V.tail*=.55;V.spin=mod(V.spin+dt*Math.min(15,speed*.5+(b<1.7&&(S===3||R)?15*(1-b/1.7):0)),TAU);if(R){V.aim=66;const bb=Math.round(Math.min(1,speed/60)*.5*Math.sin(t*8.3)*Math.sin(t*3.1)*1.56*10)/10;if(bb!==bob){bob=bb;$('cv').style.transform=bb?`translateY(${bb}px)`:''}}V.acc=A.map(v=>v/255);
   if(!BASE)BASE={pitch:V.pitch,span:V.span,aim:V.aim};
   if(speed>115)slowFrom=t;chaseOn=!egg&&eo===0&&(speed>115||(chaseOn&&t-slowFrom<5));chase=Math.max(0,Math.min(1,chase+dt/(chaseOn?1.6:-1.3)));ui.classList.toggle('chase',chase>.4);
   {const f=t-fireAt,burst=f>=0&&f<2.2?Math.max(...[0,.32,.55,.9].map(d=>f>=d?Math.exp(-(f-d)*4.5):0))*(1-Math.max(0,f-1.6)/.6):0;V.fire=Math.max(burst,chaseOn?.6+.4*Math.pow(Math.abs(Math.sin(t*2.7)*Math.sin(t*4.1)),3):chase*.6);V.ft=t}
   if(chase>0){const k=chase*chase*(3-2*chase),tg=-Math.PI/2,d=mod(tg-V.yaw+Math.PI,TAU)-Math.PI;V.yaw+=d*Math.min(1,dt*(1.6+3*k));yv=0;V.pitch=lerp(BASE.pitch,.19,k);V.span=lerp(BASE.span,500,k);V.aim=lerp(BASE.aim,58,k);V.sx=0;V.road=k;V.roll=(V.roll+dt*Math.max(speed,60)*5.5)%3200}else V.road=0;
   if(egg&&(speed>3||V.t>22))closeEgg();
   if(egg||eo>0){eo=Math.max(0,Math.min(1,eo+dt/(egg?2.9:-2.2)));const s=(a,b)=>{const k=Math.max(0,Math.min(1,(eo-a)/(b-a)));return k*k*(3-2*k)},k=s(0,.5);V.yaw=lerp(eggYaw,.3,k);V.span=lerp(515,168,k);V.aim=lerp(66,107,k);V.pitch=lerp(.16,.10,k);V.sx=-12*k;V.open=s(.36,.76);V.out=s(.76,1);if(eo>.9)V.t+=dt}
-  if(cur&&P.classList.contains('in')&&t-enterAt>.8)return;const z=(chase>0||V.fire>.01)?(LITE?.9:Math.min(1.25,K*(devicePixelRatio||1))):LITE?(eo>0?1.25:1):Math.min(2,(still?1:Math.max(1,K*(devicePixelRatio||1)))*(eo>0?1.5:1)),g=[(V.fire>.01||chase>0)?t:'',V.yaw.toFixed(4),LITE?(b<1.7?Math.floor(t*15):'p'):V.spin.toFixed(2),V.head,V.tail,ring,z,eo,eo&&V.t].join();if(g===sig)return;sig=g;
-  if(!carBox)carBox=[$('car').offsetWidth,$('car').offsetHeight];V.size(carBox[0]*1.18*z,carBox[1]*1.6*z);V.draw()}
+  if(cur&&P.classList.contains('in')&&t-enterAt>.8)return;const z=(chase>0||V.fire>.01)?(LITE?.9:Math.min(1.25,K*(devicePixelRatio||1))):LITE?(eo>0?1.25:1):Math.min(2,(still?1:Math.max(1,K*(devicePixelRatio||1)))*(eo>0?1.5:1));
+  if(!carBox)carBox=[$('car').offsetWidth,$('car').offsetHeight];V.size(carBox[0]*1.18*z,carBox[1]*1.6*z);
+  /* standing still or driving straight: show the cached picture for this wheel position (drawn once each) */
+  if(V.has&&!(V.fire>.01||chase>0||eo>0||hold||b<1.7||w<.9)){const key=[V.yaw.toFixed(4),V.head,V.tail,ring,z,V.pitch,V.span,V.aim,V.sx||0,V.open||0,A.join(),V.acc.join()].join();
+    if(key!==ckey){ckey=key;cstable=0;V.forget()}else cstable++;
+    if(cstable>=2){const ph=Math.floor(mod(V.spin,TAU/5)/(TAU/60))%12;if(!V.has(ph)){const a=V.spin;V.spin=(ph+.5)*TAU/60;V.snap(ph);V.spin=a}const g='c'+ph;if(g===sig)return;sig=g;V.show(ph);return}}else ckey='';
+  const g=[(V.fire>.01||chase>0)?t:'',V.yaw.toFixed(4),V.spin.toFixed(2),V.head,V.tail,ring,z,eo,eo&&V.t].join();if(g===sig)return;sig=g;V.draw()}
+let ckey='',cstable=0,bob=0;
 let enterAt=0;var carBox=null,warpBox=null;addEventListener('resize',()=>{carBox=warpBox=null});
 /* ---------- motion ---------- */
 const G0=$('g0').getContext('2d'),G1=$('g1').getContext('2d');let last=0,boost=0,roll=0,beat=0;
@@ -738,14 +772,14 @@ let LITE=!!host||Q.has('lite'),LV=LITE?1:0,fc=0,ftAvg=33,lastTouch=performance.n
 if(LITE)ui.classList.add('lite');addEventListener('pointerdown',()=>lastTouch=performance.now(),true);
 function eq(e,t){const d=e.querySelector('.dial');if(!d)return;x=d.getContext('2d');x.clearRect(-124,-124,248,248);bars(t)}
 const level=(i,t)=>Math.abs(Math.sin(i*.52+t*1.7)*Math.cos(i*.21+.6-t*1.1));
-const RC=[0,1].map(()=>{const c2=document.createElement('canvas');c2.width=1280;c2.height=720;return c2});let rcKey='';
+/* the ring itself never moves: drawn once into its own two layers (behind / in front of the car), not every frame */
+const RC=[$('rc0'),$('rc1')];let rcKey='',rcFade=-1;
 function ringCache(){const key=A.join()+B.join()+CX+CY+RX+RY;if(key===rcKey)return;rcKey=key;
   for(const f of[0,1]){const p=RC[f].getContext('2d'),s0=f?0:Math.PI,s1=f?Math.PI:TAU,dim=f?1:.42,el=(k,w,col)=>{p.lineWidth=w;p.strokeStyle=col;p.beginPath();p.ellipse(CX,CY,RX*k,RY*k,0,s0,s1);p.stroke()};
     p.clearRect(0,0,1280,720);p.globalCompositeOperation='lighter';
     for(const[w,a]of[[64,.035],[32,.055],[14,.13]])el(1,w,c(A,a*(f?1.2:.6)));
     el(1,5,c(A,.75*dim));el(1,1.8,c(B,.95*dim));el(.895,1.2,c(A,.45*dim));el(1.09,1,c(A,.28*dim))}}
-function drawOrbit(t){ringCache();const fadeRing=1-.75*CK0();for(const[p,f]of[[G0,0],[G1,1]]){p.globalAlpha=fadeRing;const dim=f?1:.42;
-    p.drawImage(RC[f],0,0);
+function drawOrbit(t){ringCache();const fadeRing=1-.75*CK0();if(Math.abs(fadeRing-rcFade)>.004||(fadeRing===1&&rcFade!==1)){rcFade=fadeRing;ui.style.setProperty('--rf',fadeRing.toFixed(3))}for(const[p,f]of[[G0,0],[G1,1]]){p.globalAlpha=fadeRing;const dim=f?1:.42;
     for(const big of[0,1]){p.lineWidth=big?2.4:1;p.strokeStyle=big?c(B,.85*dim):c(A,.55*dim);p.beginPath();for(let i=0;i<168;i++){if((i%12===0)!==!!big)continue;const a=i/168*TAU+roll,y=Math.sin(a);if((y>=0)!==!!f)continue;const k=.9+(big?.045:.018),q=Math.cos(a);p.moveTo(CX+q*RX*.9,CY+y*RY*.9);p.lineTo(CX+q*RX*k,CY+y*RY*k)}p.stroke()}
     p.lineWidth=2;p.strokeStyle=c(A,.5*dim);p.beginPath();for(let i=0;i<120;i++){const a=i/120*TAU,y=Math.sin(a);if((y>=0)!==!!f)continue;const k=1.105+(play?.07:.012)*level(i,t)*(1+boost),q=Math.cos(a);p.moveTo(CX+q*RX*1.1,CY+y*RY*1.1);p.lineTo(CX+q*RX*k,CY+y*RY*k)}p.stroke()}
   for(const o of[0,2.09,4.19]){const h=mod(beat+o,TAU);for(let i=0;i<26;i++){const a=h-i*.022,f=1-i/26,s=Math.sin(a),p=s>=0?G1:G0;p.lineWidth=(2+6*f)*(s>=0?1:.6)*(1+boost*.6);p.strokeStyle=c(B,.5*f*f*(s>=0?1:.45));p.beginPath();p.ellipse(CX,CY,RX,RY,0,a-.024,a);p.stroke()}}G0.globalAlpha=G1.globalAlpha=1}
@@ -777,7 +811,7 @@ function warp(k){if(!V)return;const h=V.proj([-6000,70,0]);if(!h)return;if(!warp
 let spShown=-1,gDrawn='';
 /* speedometer: 0-200 km/h, 270 deg sweep */
 const SPG=$('spg').getContext('2d'),G_A0=Math.PI*.75,G_SW=Math.PI*1.5;
-function gauge(v){const k=Math.max(0,Math.min(200,v))/200,key=k.toFixed(4)+A.join()+(drive?1:0);if(key===gDrawn)return;gDrawn=key;const g=SPG;g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,240,240);g.translate(120,120);
+function gauge(v){v=Math.round(v);const k=Math.max(0,Math.min(200,v))/200,key=k.toFixed(4)+A.join()+(drive?1:0);if(key===gDrawn)return;gDrawn=key;const g=SPG;g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,240,240);g.translate(120,120);
   const R1=104,a=G_A0+G_SW*k;
   let bg=g.createRadialGradient(0,-30,10,0,0,112);bg.addColorStop(0,'rgba(40,44,53,.55)');bg.addColorStop(1,'rgba(8,9,12,.0)');g.fillStyle=bg;g.beginPath();g.arc(0,0,112,0,TAU);g.fill();
   g.lineCap='round';g.lineWidth=9;g.strokeStyle='rgba(255,255,255,.07)';g.beginPath();g.arc(0,0,R1,G_A0,G_A0+G_SW);g.stroke();
@@ -796,7 +830,7 @@ function frame(ms){if(still&&ms!==1000)return;if(!still)requestAnimationFrame(fr
   beat+=dt*(.55+speed/60);WR+=dt*(.18+speed/300);dist+=dt*(40+speed*6.5+boost*520);
   if(S===1&&Math.abs(goal-off)>.0005){const d=(goal-off)*Math.min(1,dt*10);off+=d;roll+=d*.8;place()}roll+=dt*speed*.002;
   const sp=Math.round(speed);if(sp!==spShown)$('sp').textContent=spShown=sp;gauge(speed);$('gps').className=live.src==='host'?'on car':live.src==='gps'&&performance.now()-live.at<5000?'on':'';if(play&&!seeking&&(NOW||!host)){pos=Math.min(1,pos+dt/curDur())}musFrame(t,dt);tripTick(dt);if(cur&&cur.k==='rad')radFrame(t);if(Math.floor(t)!==Math.floor(t-dt))dockTick();$('pb').style.width=pos*100+'%';
-  const ringNow=!LITE||cur==null&&(speed>2||boost>.05||chase>0?(LV>1?fc%2===0:true):fc%(LV>1?3:2)===0);
+  const ringNow=true;/* every frame: skipping frames is what made the ring stutter on the unit */
   if(ringNow&&!(cur&&P.classList.contains('in')&&t-enterAt>.8)){for(const p of[G0,G1]){p.globalCompositeOperation='source-over';p.clearRect(0,0,1280,720);if(S!==2)p.globalCompositeOperation='lighter'}
   if(R)drawRoad();[0,drawOrbit,drawPortal,drawRoad][S](t)}car(t,dt);if(play)eq(APPS[5].e,t);const h=$('hero').querySelector('.k-mus');if(h&&play)eq(h,t)}
 requestAnimationFrame(frame);
@@ -810,16 +844,17 @@ let voices=[];const sy=window.speechSynthesis;if(sy){const f=()=>{voices=sy.getV
 function pick(){const en=voices.filter(v=>/^en/i.test(v.lang)),gb=en.filter(v=>/GB/i.test(v.lang));for(const r of[/sonia.*natural|libby.*natural|jenny.*natural|aria.*natural|natural.*(sonia|libby|jenny|aria)/i,/serena|kate|stephanie|martha|samantha|karen|moira/i,/google uk english female/i,/sonia|libby|hazel|susan|jenny|aria|zira|female/i])for(const v of en)if(r.test(v.name)&&!/\bmale\b/i.test(v.name.replace(/female/i,'')))return v;const notMale=v=>!/\bmale\b|daniel|arthur|oliver|ryan|thomas|george|guy|david|mark|james/i.test(v.name.replace(/female/i,''));return en.find(v=>/google us english/i.test(v.name))||gb.find(notMale)||en.find(notMale)||en[0]}
 let said=false;function speak(t){said=true;if(host&&host.speak)return host.speak(t,'en-GB');if(!sy)return;sy.cancel();const u=new SpeechSynthesisUtterance(t),v=pick();if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1.04;sy.speak(u)}
 let timers=[];const later=(f,ms)=>timers.push(setTimeout(f,ms)),stop=()=>{timers.forEach(clearTimeout);timers=[]};
-function ignition(){stop();autoNavDone=false;if(egg)closeEgg();ui.classList.remove('talk');ui.classList.add('off','boot');void ui.offsetWidth;ui.classList.remove('off');sweep=1;boost=2;bootAt=performance.now()/1000;sig='';
+/* force: the "replay" button speaks every time; otherwise the app allows the voice once per 5 minutes */
+function ignition(force){stop();autoNavDone=false;if(egg)closeEgg();ui.classList.remove('talk');ui.classList.add('off','boot');void ui.offsetWidth;ui.classList.remove('off');sweep=1;boost=2;bootAt=performance.now()/1000;sig='';
   const m=greeting(now());$('h1').textContent=m.g;$('h2').textContent=m.date+'. '+m.w+'.';
-  const e=greeting(now(),TXT.en);said=false;later(()=>{ui.classList.add('talk');if(cfg.greet)speak(`${e.g}${cfg.name?', '+cfg.name:''}. ${e.w}. ${e.date}.`);else said=true;if(sy&&!host)setTimeout(()=>{if(!sy.speaking&&!sy.pending)said=false},600)},1100);
+  const e=greeting(now(),TXT.en);said=false;const voice=cfg.greet&&(force===true||!host||!host.greetOk||host.greetOk());later(()=>{ui.classList.add('talk');if(voice)speak(`${e.g}${cfg.name?', '+cfg.name:''}. ${e.w}. ${e.date}.`+(cfg.wx&&WX?` It's ${WX.t} degrees, ${wxName(WX.code)[1]}.`:''));else said=true;if(sy&&!host)setTimeout(()=>{if(!sy.speaking&&!sy.pending)said=false},600)},1100);
   pending=`${e.g}. ${e.w}. ${e.date}.`;later(()=>ui.classList.remove('boot'),2800);later(()=>ui.classList.remove('talk'),8200)}
 let pending='';addEventListener('pointerdown',()=>{if(!said&&pending&&sy&&!host){speak(pending)}},{capture:true});
 window.ignition=ignition; // called by the Android app when the car wakes up
-$('re').onclick=()=>{if(sy)sy.cancel();ignition()};
+$('re').onclick=()=>{if(sy)sy.cancel();ignition(true)};
 function applyLang(){const L=T();document.documentElement.lang=lang;ui.classList.toggle('en',lang==='en');
   APPS.forEach(o=>{o.t=L.apps[o.k];o.e.lastChild.textContent=o.t;o.e.setAttribute('aria-label',o.t)});
-  $('unit').textContent=L.unit;$('wxt').textContent=L.wx;$('re').textContent=L.re;$('drv').textContent=L.drv;$('back').textContent=L.back;$('lg').textContent=L.other;
+  $('unit').textContent=L.unit;$('wxt').textContent=WX?tr(wxName(WX.code)):L.wx;$('re').textContent=L.re;$('drv').textContent=L.drv;$('back').textContent=L.back;$('lg').textContent=L.other;
   $('pv').setAttribute('aria-label',L.prev);$('pl').setAttribute('aria-label',L.play);$('nx').setAttribute('aria-label',L.next);$('cv').setAttribute('aria-label',L.carLabel);
   for(const b of $('dots').children)b.setAttribute('aria-label',L.color+(b.dataset.r==='custom'?L.custom:RINGS[b.dataset.r][2]));[$('pkt').textContent,$('pkh').textContent,$('pks').textContent,$('pkok').textContent]=L.pick;
   music();tick();const m=greeting(now());$('h1').textContent=m.g;$('h2').textContent=m.date+'. '+m.w+'.';if(cur)$('an').textContent=cur.t;if(cur&&cur.k==='set')buildSet();if(cur&&cur.k==='mus')buildMusic();if(cur&&SCR[cur.k])SCR[cur.k]();if($('ext').classList.contains('on'))buildDock();if($('cc').classList.contains('on'))buildCC()}
@@ -894,7 +929,10 @@ function row(spec){const d=document.createElement('div');d.className='cd'+(spec.
   return d}
 let DIAG=null;const NA=['במכשיר ברכב','On the car unit'],soon=()=>toast(tr(['יופעל במכשיר ברכב','Works on the car unit']));
 const EQP={flat:[0,0,0,0,0,0,0,0,0,0],bass:[7,6,4,2,0,0,0,0,0,0],rock:[5,4,2,-1,-2,0,2,4,5,5],pop:[-1,1,3,4,3,0,-1,-1,1,2],jazz:[3,2,1,2,-1,-1,0,1,2,3],vocal:[-2,-2,-1,1,4,5,4,2,0,-1],club:[6,5,2,0,0,1,2,3,4,4]};
-function catRows(c){switch(c){
+/* on the unit, a setting shows only if the unit really does it: no buttons that do nothing */
+const UNIT_OFF=['navvol','focus','sub','loud','sdv','duck'],EQ_ROWS=['eqp','bass','treble'];
+function catRows(c){const r=catRowsAll(c);if(!host||!r||c!=='snd')return r;const keep=s=>!(UNIT_OFF.includes(s.k)||s.type==='pad'||(HS.eq!==true&&(EQ_ROWS.includes(s.k)||s.type==='eq')));return Object.assign({},r,{m:(r.m||[]).filter(keep),a:(r.a||[]).filter(keep)})}
+function catRowsAll(c){switch(c){
   case 'disp':return{m:[{type:'rs',k:'bright',t:['בהירות מסך','Brightness'],min:10,max:100,on:applyCfg},
     {type:'sg',k:'night',t:['מצב לילה','Night mode'],o:[['auto',['אוטומטי','Auto']],['on',['פעיל','On']],['off',['כבוי','Off']]],u:['לפי שקיעה ואורות הרכב','By sunset and headlights']},
     {type:'sg',t:['שפה','Language'],o:[['he','עברית'],['en','English']],get:()=>lang,set:v=>{lang=v;try{localStorage.lang=v}catch(e){}applyLang()}},
@@ -964,6 +1002,8 @@ function catRows(c){switch(c){
     {type:'bt',t:['בדיקת המכשיר','Unit check'],u:['בודק מה המכשיר מאפשר: אנשי קשר, רדיו, נתוני רכב','What the unit allows: contacts, radio, car data'],b:['בדוק','Check'],w:1,act:()=>{if(!host||!host.diag){toast(tr(['זמין במכשיר ברכב','Available on the car unit']));return}toast(tr(['בודק את המכשיר…','Checking the unit…']));Promise.resolve(host.diag()).then(d=>{DIAG=Array.isArray(d)?d:[];DIAG.unshift({name:'מסך',ok:true,info:`${(window.SCREEN||[innerWidth,innerHeight]).join('×')} · יחס ${devicePixelRatio} · קנה מידה ${K.toFixed(2)}`});buildSet()}).catch(()=>toast(tr(['הבדיקה נכשלה','The check failed'])))}},
     {type:'bt',t:['בדיקת הפס מעל אפליקציות','Test the bar over apps'],u:['הפס יופיע כאן ל־8 שניות','The bar appears here for 8 seconds'],b:['הצג','Show'],w:1,act:()=>host&&host.open?host.open('test-bar'):toast(tr(['זמין במכשיר ברכב','Available on the car unit']))},
     ...(DIAG?[{type:'kv',w:1,t:['תוצאות הבדיקה','Check results'],rows:DIAG.map(d=>[d.name,(d.ok?'✓ ':'✗ ')+d.info])}]:[]),
+    /* a row that is missing an approval gets a button straight to the right settings screen */
+    ...(DIAG?DIAG.filter(d=>!d.ok&&d.fix).map(d=>({type:'bt',t:[d.name,d.name],b:['לתקן','Fix'],act:()=>host&&host.open?host.open(d.fix):soon()})):[]),
     {type:'bt',t:['בדיקת עדכונים','Check for updates'],b:['בדוק עכשיו','Check now'],act:()=>host&&host.update?host.update():toast(tr(['הגרסה עדכנית','You\'re up to date']))},
     ...(host?[]:[{type:'kv',t:['אחסון','Storage'],rows:[[['פנוי','Free'],'21.4 / 32 GB'],[['זיכרון','RAM'],'1.6 / 4 GB']]}]),
     {type:'bt',t:['הגדרות המכשיר המקוריות','Original unit settings'],b:['פתח','Open'],act:()=>host&&host.open?host.open('android-settings'):soon()}],
@@ -1094,8 +1134,8 @@ function buildPhone(){const p=$('scrp'),L=lang==='he';let favI=PPL.map((x,i)=>i)
     orb+=host?`<div class="ctr">${svg('call')}<b>${HS.phone||tr(['טלפון','Phone'])}</b><span>${HS.phone?tr(['מחובר בבלוטות׳','Connected by Bluetooth']):tr(['דרך הבלוטות׳ של המכשיר','Through the unit\'s Bluetooth'])}</span></div>`:`<div class="ctr">${svg('call')}<b>iPhone</b><span>${tr(['מחובר · סוללה 80%','Connected · 80%'])}</span><span class="sig">▂▄▆█</span></div>`}
   p.innerHTML=hdr(['טלפון','Phone'])+`<div class="oc${ptab==='key'?' dial':''}"><div class="ring" style="box-shadow:inset 0 0 0 2px rgba(var(--c),.35),0 0 0 1px rgba(255,255,255,.04)"></div><div class="ring r2"></div>${orb}</div>
    <div class="pn" style="${side()};direction:${L?'rtl':'ltr'}"><div class="tabs">${[['rec',['אחרונות','Recents']],['ppl',['אנשי קשר','Contacts']],['key',['מקלדת','Keypad']]].map(([k,l])=>`<button data-t="${k}" aria-pressed="${k===ptab}">${tr(l)}</button>`).join('')}</div><div class="ls"></div></div>`;
-  if(host&&!PPL.length&&ptab!=='key'){const ls0=p.querySelector('.ls');ls0.innerHTML=`<div class="empty">${svg('call')}<b>${HS.contacts===false?tr(['צריך אישור לאנשי הקשר','Contacts permission needed']):tr(['אנשי הקשר עוד לא הגיעו','No contacts yet'])}</b><span>${HS.contacts===false?tr(['אשר ל־Orbit Drive גישה לאנשי קשר ולשיחות','Allow Orbit Drive to read contacts and calls']):tr(['ודא שהטלפון מחובר בבלוטות׳ ושסנכרון אנשי הקשר פעיל במכשיר','Make sure the phone is paired and contact sync is on'])}</span><div class="eb">${HS.contacts===false?`<button class="bt" data-h="app-settings">${tr(['אשר גישה','Allow access'])}</button>`:''}<button class="bt" data-h="btphone">${tr(['פתח את הטלפון של המכשיר','Open the unit\'s phone'])}</button></div></div>`;
-    ls0.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>host.open(b.dataset.h));p.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ptab=b.dataset.t;buildPhone()});return}
+  if(host&&!PPL.length&&ptab!=='key'){const ls0=p.querySelector('.ls');ls0.innerHTML=`<div class="empty">${svg('call')}<b>${HS.contacts===false?tr(['צריך אישור לאנשי הקשר','Contacts permission needed']):tr(['אנשי הקשר עוד לא הגיעו','No contacts yet'])}</b><span>${HS.contacts===false?tr(['אשר ל־Orbit Drive גישה לאנשי קשר ולשיחות','Allow Orbit Drive to read contacts and calls']):tr(['באייפון: הגדרות › בלוטות׳ › ⓘ ליד המכשיר › הפעל ״סנכרון אנשי קשר״. אפשר גם לייבא קובץ אנשי קשר (vcf)','On the iPhone: Settings › Bluetooth › ⓘ next to the unit › turn on Sync Contacts. Or import a contacts file (vcf)'])}</span><div class="eb">${HS.contacts===false?`<button class="bt" data-h="app-settings">${tr(['אשר גישה','Allow access'])}</button>`:''}${host.pickContacts?`<button class="bt" data-pick>${tr(['ייבוא אנשי קשר מקובץ','Import contacts from a file'])}</button>`:''}<button class="bt" data-h="btphone">${tr(['פתח את הטלפון של המכשיר','Open the unit\'s phone'])}</button></div></div>`;
+    ls0.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>host.open(b.dataset.h));ls0.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>host.pickContacts());p.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ptab=b.dataset.t;buildPhone()});return}
   const ls=p.querySelector('.ls'),row=i=>`<div class="it" data-row="${i}"><div class="av" style="background:${avc(i)}">${pnm(i)[0]}</div><div><b>${pnm(i)}</b><span style="direction:ltr;display:inline-block">${PPL[i][2]}</span></div><button class="cb" data-i="${i}">${svg('call')}</button></div>`;
   if(ptab==='rec')ls.innerHTML=REC.map(([i,k,tm])=>`<div class="it"><div class="av" style="background:${avc(i)}">${pnm(i)[0]}</div><div><b>${pnm(i)}</b><span class="${k==='miss'?'miss':''}">${{in:'↙',out:'↗',miss:'↙'}[k]} ${tr({in:['נכנסת','Incoming'],out:['יוצאת','Outgoing'],miss:['לא נענתה','Missed']}[k])} · ${tr(tm)}</span></div><button class="cb" data-i="${i}">${svg('call')}</button></div>`).join('');
   else if(ptab==='ppl'){const ord=PPL.map((x,i)=>i).filter(i=>!PPL[i][4]).sort((a,b)=>pnm(a).localeCompare(pnm(b),L?'he':'en'));let last='',h='';for(const i of ord){const f=pnm(i)[0];if(f!==last){h+=`<div class="lt" data-l="${f}">${f}</div>`;last=f}h+=row(i)}
@@ -1157,7 +1197,8 @@ function buildAll(){const p=$('scrp'),L=lang==='he';const dl=DEV.filter(a=>!a.sy
     b.onclick=()=>{if(lp)return;if(b.dataset.o){const o=APPS.find(x=>x.k===b.dataset.o.slice(1));leave();setTimeout(()=>enter(o),720)}else launch(DEV[+b.dataset.a])}})}
 
 /* ---------- external app (Waze, CarPlay, …) with our bottom bar ---------- */
-let dockMini=false;try{dockMini=localStorage.dockMini==='1'}catch(e){}
+/* the small bar lasts until the next app opens; it is never remembered */
+try{localStorage.removeItem('dockMini')}catch(e){}
 function dockSp(v){const R0=26,c0=31,pt=a=>[c0+R0*Math.cos(a*Math.PI/180),c0+R0*Math.sin(a*Math.PI/180)],arc=(a,b)=>{const[x0,y0]=pt(a),[x1,y1]=pt(b);return`M${x0} ${y0}A${R0} ${R0} 0 ${b-a>180?1:0} 1 ${x1} ${y1}`};
   return`<div class="dsp"><svg viewBox="0 0 62 62"><path d="${arc(135,405)}" stroke="rgba(255,255,255,.12)" stroke-width="5" fill="none" stroke-linecap="round"/><path d="${arc(135,135+270*Math.min(1,Math.max(.002,v/200)))}" stroke="rgb(var(--c))" stroke-width="5" fill="none" stroke-linecap="round"/></svg><b>${Math.round(v)}</b></div>`}
 function buildDock(){const d=$('dock'),n=NOW?[NOW.title,NOW.artist]:host?[tr(['לא מתנגן','Nothing playing']),'']:T().songs[song];d.className=dockMini?'mini':'';
@@ -1165,10 +1206,12 @@ function buildDock(){const d=$('dock'),n=NOW?[NOW.title,NOW.artist]:host?[tr(['�
    <div class="dv full"></div><div class="ms full"><i style="background:${artOf(song)};background-size:cover;background-position:center"></i><div><b>${n[0]}</b><span>${n[1]}</span></div></div><button class="ib full" id="dpp">${svg(play?'pp':'pl')}</button><button class="ib full" id="dnx">${svg('nx')}</button>
    <div class="fill full"></div><button class="ib full" data-go="nav">${svg('nav')}</button><button class="ib full" data-go="mus">${svg('mus')}</button><button class="ib full" data-go="tel">${svg('call')}</button><div class="dv full"></div><button class="ib full" id="dvm">${svg('vm')}</button><button class="ib full" id="dvp">${svg('vp')}</button><div class="dv full"></div><button class="ib" id="dsz">${svg(dockMini?'up':'dn')}</button>`;
   $('dhome').onclick=()=>{if(DOCK){host&&host.home&&host.home('');return}closeExt()};$('dsz').onclick=ev=>{const r=ui.getBoundingClientRect(),k=r.width/1280,rp=document.createElement('div');rp.className='dr';rp.style.left=(ev.clientX-r.left)/k+'px';rp.style.top=(ev.clientY-r.top)/k+'px';$('ext').append(rp);setTimeout(()=>rp.remove(),700);
-    const flip=()=>{dockMini=!dockMini;try{localStorage.dockMini=dockMini?'1':'0'}catch(e){}if(DOCK&&host&&host.dockSize)host.dockSize(dockMini);buildDock();$('dock').classList.add('pop');setTimeout(()=>$('dock').classList.remove('pop'),700)};if(document.startViewTransition)document.startViewTransition(flip);else flip()};
+    const flip=()=>{dockMini=!dockMini;if(DOCK&&host&&host.dockSize)host.dockSize(dockMini);buildDock();$('dock').classList.add('pop');setTimeout(()=>$('dock').classList.remove('pop'),700)};if(document.startViewTransition)document.startViewTransition(flip);else flip()};
   const pp=()=>{play=!play;if(host&&host.media)host.media(play?'play':'pause');music();buildDock()};$('dpp').onclick=pp;$('dpp2').onclick=pp;$('dnx').onclick=()=>{if(host&&host.media)host.media('next');else{song=(song+1)%3;pos=0;music()}buildDock()};
   $('dvm').onclick=()=>stepVol(-1);$('dvp').onclick=()=>stepVol(1);
   d.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const k=b.dataset.go;if(DOCK){host&&host.home&&host.home(k);return}if(k==='nav'){openExt('waze','Waze');return}closeExt();setTimeout(()=>enter(APPS.find(o=>o.k===k)),80)});dockTick()}
+/* the app shows the bar again for a new app: always full size */
+window.dockFull=()=>{if(dockMini){dockMini=false;buildDock()}};
 function dockTick(){if(!$('ext').classList.contains('on'))return;const d=now();$('dck').textContent=d.toLocaleTimeString(T().locale,{hour:'2-digit',minute:'2-digit',hour12:!cfg.clock24});$('dspw').innerHTML=dockSp(speed)}
 function openExt(id,name){if(host&&host.launch&&!DOCK){host.launch(id);return}if(cur)leave();const e=$('ext');e.querySelector('.tg2').textContent=tr(['כאן ייפתח ','The real '])+name+tr([' האמיתי, והפס שלנו למטה',' opens here, with our bar below']);e.classList.add('on');
   const g=e.querySelector('canvas').getContext('2d');let s1=7;const r=()=>(s1=(s1*16807)%2147483647)/2147483647;g.fillStyle=id==='carplay'?'#0d0f14':'#15202c';g.fillRect(0,0,1280,720);
@@ -1191,8 +1234,8 @@ if(!(lastTrip&&isFinite(lastTrip.km)&&isFinite(lastTrip.avg)&&isFinite(lastTrip.
 Object.assign(SV,{wifi:'<path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1"/>',bt:'<path d="M7 7l10 10-5 4V3l5 4L7 17"/>',dnd:'<circle cx="12" cy="12" r="9"/><path d="M7.5 12h9"/>',moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',hot:'<circle cx="12" cy="12" r="2"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>',valet:'<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',pin:'<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>'});
 if(!('dnd' in cfg))cfg.dnd=false;
 function buildCC(){const c=$('cc'),L=lang==='he';c.className=(c.classList.contains('on')?'on ':'')+(L?'':'en');const d=now();
-  const tiles=[['wifi','wifi',['Wi‑Fi','Wi‑Fi'],host?['','']:['iPhone','iPhone']],['bt','bt',['בלוטות׳','Bluetooth'],host?['','']:['iPhone','iPhone']],['dnd','dnd',['נא לא להפריע','Do not disturb'],['רק שיחות חשובות','Important calls only']],['nightOn','moon',['מצב לילה','Night mode'],[cfg.night==='auto'?'אוטומטי':'',cfg.night==='auto'?'Auto':'']],['hot','hot',['נקודה חמה','Hotspot'],['','']],['valet','valet',['מצב ולט','Valet mode'],['מסתיר נתונים אישיים','Hides personal data']]];
-  const pv=k=>k==='nightOn'?cfg.night==='on':!!cfg[k];
+  const tiles=[['wifi','wifi',['Wi‑Fi','Wi‑Fi'],host?[clean(HS.wifiName),clean(HS.wifiName)]:['iPhone','iPhone']],['bt','bt',['בלוטות׳','Bluetooth'],host?[clean(HS.btName),clean(HS.btName)]:['iPhone','iPhone']],['dnd','dnd',['נא לא להפריע','Do not disturb'],['רק שיחות חשובות','Important calls only']],['nightOn','moon',['מצב לילה','Night mode'],[cfg.night==='auto'?'אוטומטי':'',cfg.night==='auto'?'Auto':'']],['hot','hot',['נקודה חמה','Hotspot'],['','']],['valet','valet',['מצב ולט','Valet mode'],['מסתיר נתונים אישיים','Hides personal data']]];
+  const pv=k=>k==='nightOn'?cfg.night==='on':host&&k==='wifi'?!!HS.wifiOn:host&&k==='bt'?!!HS.btOn:!!cfg[k];
   const mins=lastTrip?Math.round(lastTrip.t/60):0,ago=park?Math.round((Date.now()-park.at)/60000):0;
   c.innerHTML=`<h3>${d.toLocaleTimeString(T().locale,{hour:'2-digit',minute:'2-digit',hour12:!cfg.clock24})}<span>${d.toLocaleDateString(T().locale,{weekday:'long',day:'numeric',month:'long'})}</span></h3>
    <div class="ct">${tiles.map(([k,ic,t,u])=>`<button data-k="${k}" aria-pressed="${pv(k)}">${svg(ic)}<div><b>${tr(t)}</b><span>${tr(u)||(pv(k)?tr(['פעיל','On']):tr(['כבוי','Off']))}</span></div></button>`).join('')}</div>
@@ -1209,7 +1252,12 @@ function openCC(on){if(on)buildCC();$('cc').classList.toggle('on',on)}
 $('cch').onclick=()=>openCC(true);
 /* small things that should do something */
 {const ck=ui.querySelector('.clock');if(ck){ck.style.cursor='pointer';ck.addEventListener('click',()=>openCC(true))}
- const wx=ui.querySelector('.wx');if(wx){wx.style.cursor='pointer';wx.addEventListener('click',()=>toast(tr(['היום 18° בהיר · מחר 21° · מחרתיים 16° גשם','Today 18° clear · Tomorrow 21° · Then 16° rain'])))}
+ const wx=ui.querySelector('.wx');if(wx){wx.style.cursor='pointer';wx.addEventListener('click',()=>{if(WX){const d=(l,[t,c])=>isFinite(t)?` · ${l} ${Math.round(t)}° ${tr(wxName(c))}`:'';toast(tr(['היום ','Today '])+WX.t+'° '+tr(wxName(WX.code))+d(tr(['מחר','Tomorrow']),WX.tm)+d(tr(['מחרתיים','Then']),WX.nx))}else if(!host)toast(tr(['היום 18° בהיר · מחר 21° · מחרתיים 16° גשם','Today 18° clear · Tomorrow 21° · Then 16° rain']))})}
+/* real weather, sent by the app (open-meteo, from the last GPS position); null or nothing: the weather stays hidden on the unit */
+function wxName(c){c=+c||0;return c===0?['בהיר','clear']:c<=2?['מעונן חלקית','partly cloudy']:c===3?['מעונן','cloudy']:c<=48?['ערפל','fog']:c<=57?['טפטוף','drizzle']:c<=67?['גשם','rain']:c<=77?['שלג','snow']:c<=82?['ממטרים','showers']:c<=86?['שלג','snow']:['סופת רעמים','thunderstorm']}
+window.setWeather=w=>{const ok=w&&typeof w==='object'&&isFinite(+w.t);if(!ok){WX=null;ui.classList.remove('wxon');return}
+  const pair=a=>Array.isArray(a)?[+a[0],+a[1]]:[NaN,0];WX={t:Math.round(+w.t),code:+w.code||0,tm:pair(w.tomorrow),nx:pair(w.next)};
+  const b=ui.querySelector('.wx b');if(b)b.textContent=WX.t+'°';$('wxt').textContent=tr(wxName(WX.code));ui.classList.add('wxon')};
  const sn=$('sn');if(sn){sn.style.cursor='pointer';sn.addEventListener('click',()=>enter(APPS.find(o=>o.k==='mus')))}
  const sg=ui.querySelector('.spd');if(sg){sg.style.cursor='pointer';sg.addEventListener('click',()=>{openCC(true)})}}
 {let y0=null;$('cch').addEventListener('pointerdown',e=>{e.stopPropagation();y0=e.clientY});addEventListener('pointerup',e=>{if(y0!=null&&e.clientY-y0>30)openCC(true);y0=null})}

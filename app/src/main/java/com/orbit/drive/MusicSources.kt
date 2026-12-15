@@ -1,0 +1,446 @@
+package com.orbit.drive
+
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.browse.MediaBrowser
+import android.media.session.MediaController
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Base64
+import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/**
+ * What is playing, from every place that can tell, side by side:
+ *  1. media sessions (ZLINK/TLINK CarPlay, Spotify, the unit's players) — from MediaListener, needs notification access
+ *  2. Android's own Bluetooth music service (A2DP sink / AVRCP) — works without notification access
+ *  3. song broadcasts of the unit's maker and Chinese Bluetooth stacks (Topway com.tw.*, GOC, Dofun, Microntek…) — no access needed
+ *  4. the text of a Bluetooth player's notification — from MediaListener
+ *  5. nothing names the song but sound is playing: "music from the phone" with the media keys
+ * Sources 1–2 give a controller (play/pause/next work through it); 3–4 only give the name, and the keys go as media keys.
+ * Every source fails on its own: an error is written down and the others carry on.
+ */
+object MusicSources {
+    private lateinit var app: Context
+    private var started = false
+    private val main = Handler(Looper.getMainLooper())
+
+    /** The player we follow and control (from a session or the Bluetooth service). */
+    @Volatile var controller: MediaController? = null
+        private set
+    private var ctrlSrc = ""
+
+    /** Plain sources, in priority order: a maker broadcast carries the artist, a notification often does not. */
+    private val PLAIN = listOf("broadcast", "notification")
+    private val plain = HashMap<String, Track>()
+    private var plainPlaying = true
+    private var plainShown: Track? = null
+
+    // ---------- the unit check: what each source has done on this unit ----------
+    private val LABELS = linkedMapOf(
+        "session" to "מוזיקה · סשן מדיה (CarPlay, Spotify)",
+        "bt-service" to "מוזיקה · בלוטות' של אנדרואיד",
+        "broadcast" to "מוזיקה · שידורי היצרן (Topway, GOC)",
+        "notification" to "מוזיקה · טקסט מהתראת הנגן",
+        "keys" to "מוזיקה · מקשי מדיה (גיבוי)"
+    )
+    private val seenAt = HashMap<String, Long>()
+    private val seenCount = HashMap<String, Int>()
+
+    fun mark(id: String) {
+        seenAt[id] = System.currentTimeMillis()
+        seenCount[id] = (seenCount[id] ?: 0) + 1
+    }
+
+    /** One row per source: name, whether it ever worked here, and what it did. */
+    fun report(): List<Triple<String, Boolean, String>> = LABELS.map { (id, label) ->
+        val at = seenAt[id]
+        when {
+            id == "keys" -> Triple(label, true, "זמין תמיד" + if (at != null) " · נשלח ${seenCount[id]} פעמים" else "")
+            at == null -> Triple(label, false, "לא נקלט עדיין. הפעל שיר ובדוק שוב")
+            else -> Triple(label, true, "${seenCount[id]} עדכונים · אחרון ${android.text.format.DateFormat.format("HH:mm", at)}")
+        }
+    }
+
+    /** Topway's TWUtil is only looked for, never used: writing to it talks to the car's MCU. */
+    fun twUtilPresent(): Boolean = try { Class.forName("android.tw.john.TWUtil"); true } catch (e: Throwable) { false }
+
+    /** Starts the sources that need no special approval. Safe to call many times. */
+    fun start(ctx: Context) {
+        if (started) return
+        started = true
+        app = ctx.applicationContext
+        try {
+            val f = IntentFilter()
+            for (a in BROADCASTS) f.addAction(a)
+            ContextCompat.registerReceiver(app, metaReceiver, f, ContextCompat.RECEIVER_EXPORTED)
+        } catch (e: Exception) { Errors.add(app, "music broadcasts: " + e.message) }
+        try {
+            val f = IntentFilter().apply { addAction(BluetoothDevice.ACTION_ACL_CONNECTED); addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED) }
+            ContextCompat.registerReceiver(app, aclReceiver, f, ContextCompat.RECEIVER_EXPORTED)
+        } catch (e: Exception) { Errors.add(app, "bt watch: " + e.message) }
+        main.postDelayed(watch, 1500)
+        connectBt()
+    }
+
+    // ---------- 1. media sessions (fed by MediaListener) ----------
+
+    private val cb = object : MediaController.Callback() {
+        override fun onPlaybackStateChanged(state: PlaybackState?) { push() }
+        override fun onMetadataChanged(metadata: MediaMetadata?) { push() }
+        override fun onSessionDestroyed() {
+            controller?.unregisterCallback(this)
+            controller = null
+            ctrlSrc = ""
+            val list = MediaListener.activeSessions()
+            if (list.isNullOrEmpty()) showPlainOrClear() else sessions(list)
+        }
+    }
+
+    /** The list of active players changed (or MediaListener connected). */
+    fun sessions(list: List<MediaController>?) {
+        if (!started) return
+        list?.forEach { Errors.seen(app, "mediaSeen", "session:" + it.packageName) }
+        val c = list?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list?.firstOrNull()
+        if (c == null) {
+            if (ctrlSrc == "session") follow(null, "")
+            return
+        }
+        // never swap a playing player for one that is not playing
+        val playingNow = controller?.playbackState?.state == PlaybackState.STATE_PLAYING
+        if (playingNow && c.playbackState?.state != PlaybackState.STATE_PLAYING && c.sessionToken != controller?.sessionToken) return
+        follow(c, "session")
+    }
+
+    /** A player posted a media notification with its session. */
+    fun sessionToken(token: MediaSession.Token, pkg: String) {
+        if (!started) return
+        Errors.seen(app, "mediaSeen", "session:$pkg")
+        val c = try { MediaController(app, token) } catch (e: Exception) { return }
+        if (controller == null || c.playbackState?.state == PlaybackState.STATE_PLAYING) follow(c, "session")
+    }
+
+    /** A followed player that has a song right now (a CarPlay box often keeps a stopped player around after the phone left). */
+    private fun controllerHasSong(): Boolean {
+        val c = controller ?: return false
+        return Rules.keepSong(c.playbackState?.state ?: 0, c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "")
+    }
+
+    private fun follow(c: MediaController?, src: String) {
+        if (c != null && controller != null && c.sessionToken == controller?.sessionToken) return
+        controller?.unregisterCallback(cb)
+        controller = c
+        ctrlSrc = src
+        if (c == null) { showPlainOrClear(); return }
+        c.registerCallback(cb, main)
+        push()
+    }
+
+    // ---------- 2. Android's Bluetooth music service ----------
+
+    private var bt: MediaBrowser? = null
+    private val btNames = listOf(
+        "com.android.bluetooth.avrcpcontroller.BluetoothMediaBrowserService",
+        "com.android.bluetooth.a2dpsink.mbs.A2dpMediaBrowserService"
+    )
+    private var btTries = 0
+
+    private fun connectBt(idx: Int = 0) {
+        if (idx >= btNames.size || controllerHasSong()) return
+        if (idx == 0) {
+            if (btTries >= 3) return
+            btTries++
+            try { bt?.disconnect() } catch (e: Exception) {}
+            bt = null
+        }
+        try {
+            var b: MediaBrowser? = null
+            b = MediaBrowser(app, ComponentName("com.android.bluetooth", btNames[idx]), object : MediaBrowser.ConnectionCallback() {
+                override fun onConnected() {
+                    Errors.seen(app, "mediaSeen", "bt-service:" + btNames[idx].substringAfterLast('.'))
+                    try {
+                        val c = MediaController(app, b!!.sessionToken)
+                        if (!controllerHasSong()) follow(c, "bt-service")
+                    } catch (e: Exception) { Errors.add(app, "bt music: " + e.message) }
+                }
+                override fun onConnectionFailed() { connectBt(idx + 1) }
+            }, null)
+            bt = b
+            b.connect()
+        } catch (e: Exception) { connectBt(idx + 1) }
+    }
+
+    // ---------- 3. maker and Chinese Bluetooth broadcasts ----------
+
+    private val BROADCASTS = listOf(
+        "com.tw.music.action.musicinfo", "com.tw.bt.action.music_info", "com.tw.bt.music.info", "com.tw.music.update",
+        "com.tw.bt.music.update", "com.tw.music.action.update", "com.tw.btmusic.info",
+        "com.dofun.bt.music", "com.dofun.btmusic.info", "com.dofun.music.info", "com.syu.music.info", "com.syu.bt.music",
+        "com.microntek.music.report", "com.microntek.bt.music", "com.goodocom.gocsdk.music", "com.goodocom.gocsdk.music.info",
+        "com.gocsdk.music.info", "com.goc.bt.music.info", "com.nwd.bt.music",
+        "android.intent.action.MUSIC_INFO", "com.android.music.musicservicecommand", "com.ts.bt.music.info",
+        "com.android.music.metachanged", "com.android.music.playstatechanged", "com.spotify.music.metadatachanged",
+        "com.htc.music.metachanged", "com.sec.android.app.music.metachanged", "com.miui.player.metachanged",
+        "com.android.bluetooth.a2dp-sink.metachanged", "android.bluetooth.avrcp-controller.profile.action.TRACK_EVENT"
+    )
+
+    private val metaReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            try {
+                val ex = i.extras
+                if (ex != null) Errors.seen(app, "mediaSeen", "broadcast:" + i.action + " [" + ex.keySet().joinToString(",") + "]")
+                val title = pickExtra(i, listOf("track", "title", "songname", "song", "name", "music_name", "musicName", "id3_title", "TITLE")) ?: return
+                val artist = pickExtra(i, listOf("artist", "singer", "artistname", "id3_artist", "ARTIST")) ?: ""
+                val playing = if (i.hasExtra("playing")) i.getBooleanExtra("playing", true) else if (i.hasExtra("isPlaying")) i.getBooleanExtra("isPlaying", true) else true
+                fromPlain(Track(title, artist, i.action ?: "", "broadcast"), playing)
+            } catch (e: Exception) { Errors.add(app, "music broadcast: " + e.message) }
+        }
+    }
+
+    private fun pickExtra(i: Intent, keys: List<String>): String? {
+        val ex = i.extras ?: return null
+        for (k in ex.keySet()) {
+            if (keys.any { it.equals(k, true) }) {
+                @Suppress("DEPRECATION") val v = ex.get(k)?.toString()?.trim()
+                if (!v.isNullOrEmpty()) return v
+            }
+        }
+        return null
+    }
+
+    // ---------- 4. notification text (fed by MediaListener) ----------
+
+    fun notificationText(title: String, text: String, pkg: String) {
+        if (!started || !Rules.isMusicSource(pkg)) return
+        Errors.seen(app, "mediaSeen", "notification:$pkg")
+        // only while sound plays: the Bluetooth app also posts notifications that are not songs (file transfers, pairing)
+        if (!(app.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive) return
+        fromPlain(Track(title, text, pkg, "notification"), true)
+    }
+
+    fun notificationGone(pkg: String) {
+        if (!started) return
+        val t = plain["notification"] ?: return
+        if (t.app == pkg) {
+            plain.remove("notification")
+            if (!controllerHasSong()) showPlainOrClear()
+        }
+    }
+
+    // ---------- choosing and sending ----------
+
+    private fun fromPlain(t: Track, playing: Boolean) {
+        if (t.title.isBlank()) return
+        mark(t.src)
+        plain[t.src] = t
+        plainPlaying = playing
+        if (!controllerHasSong()) showPlainOrClear()
+    }
+
+    private fun showPlainOrClear() {
+        val t = Rules.pickTrack(PLAIN.map { plain[it] })
+        if (t == null) {
+            if (plainShown != null || Hub.lastNow != null) clearNow()
+            plainShown = null
+            return
+        }
+        plainShown = t
+        val o = JSONObject().put("title", t.title).put("artist", t.artist).put("playing", plainPlaying).put("app", t.app)
+        val key = "${t.app}|${t.title}|${t.artist}"
+        if (key != artKey) {
+            artKey = key
+            artData = ""
+            lookupArt(key, t.title, t.artist)
+        }
+        if (artData.isNotEmpty()) o.put("art", artData)
+        send(o)
+    }
+
+    private var artKey = ""
+    private var artData = ""
+    private var artSent = ""
+
+    /** Sends the song to both screens; the cover only when it changed (it is big). */
+    private fun send(o: JSONObject) {
+        Hub.lastNow = o.toString()
+        val out = if (o.has("art") && artKey == artSent) JSONObject(o.toString()).apply { remove("art") } else o
+        if (o.has("art")) artSent = artKey
+        Hub.js("window.setNowPlaying&&setNowPlaying($out)")
+    }
+
+    private fun clearNow() {
+        artSent = ""
+        lastGeneric = false
+        Hub.lastNow = null
+        Hub.js("window.setNowPlaying&&setNowPlaying(null)")
+    }
+
+    private fun push() {
+        val c = controller ?: return
+        val m = c.metadata
+        val st = c.playbackState
+        val title = m?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""
+        val artist = m?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""
+        // stopped, or the song name is gone: the phone left. Hand over to the plain sources, or clear.
+        if (!Rules.keepSong(st?.state ?: 0, title)) {
+            showPlainOrClear()
+            return
+        }
+        mark(ctrlSrc)
+        val o = JSONObject()
+        o.put("title", title)
+        o.put("artist", artist)
+        val playing = st?.state == PlaybackState.STATE_PLAYING
+        o.put("playing", playing)
+        o.put("app", c.packageName)
+        val dur = m?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        if (dur > 0 && st != null) {
+            // where the song is right now, not when the app last reported it
+            var p = st.position
+            if (playing && st.lastPositionUpdateTime > 0) p += ((SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong()
+            o.put("dur", dur / 1000.0)
+            o.put("pos", p.coerceIn(0L, dur) / 1000.0)
+        }
+        val key = c.packageName + "|" + title + "|" + artist
+        if (key != artKey) {
+            artKey = key
+            val bmp = m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            artData = if (bmp != null) jpeg(bmp) else ""
+            // no cover from the app (common with Apple Music from the iPhone over Bluetooth): look it up by name
+            if (artData.isEmpty()) lookupArt(key, title, artist)
+        }
+        if (artData.isNotEmpty()) o.put("art", artData)
+        val q = c.queue
+        if (!q.isNullOrEmpty()) {
+            val active = st?.activeQueueItemId ?: -1L
+            val idx = q.indexOfFirst { it.queueId == active }
+            val arr = JSONArray()
+            for (item in q.drop(if (idx >= 0) idx + 1 else 0).take(3)) {
+                arr.put(JSONObject().put("id", item.queueId).put("title", item.description.title?.toString() ?: "").put("artist", item.description.subtitle?.toString() ?: ""))
+            }
+            o.put("queue", arr)
+        }
+        send(o)
+    }
+
+    // ---------- the phone itself: connected or gone ----------
+
+    /** Names of connected Bluetooth devices (the phone), by address. */
+    private val connected = LinkedHashMap<String, String>()
+
+    fun phoneName(): String = connected.values.lastOrNull() ?: ""
+
+    private val aclReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            try {
+                @Suppress("DEPRECATION") val d = i.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE) ?: return
+                if (i.action == BluetoothDevice.ACTION_ACL_CONNECTED) {
+                    connected[d.address] = (try { d.name } catch (e: SecurityException) { null }) ?: ""
+                    btTries = 0
+                    return
+                }
+                connected.remove(d.address)
+                // the phone left: whatever came over Bluetooth is no longer playing. CarPlay sessions clear themselves (keepSong).
+                plain.clear()
+                if (ctrlSrc == "bt-service") follow(null, "")
+                else if (!controllerHasSong()) clearNow()
+                try { bt?.disconnect() } catch (e: Exception) {}
+                bt = null
+            } catch (e: Exception) { Errors.add(app, "bt watch: " + e.message) }
+        }
+    }
+
+    // ---------- 5. sound with no name: keep the controls on screen ----------
+
+    private var lastGeneric = false
+    private var quietSince = 0L
+    private var wasActive = false
+
+    private val watch = object : Runnable {
+        override fun run() {
+            try {
+                val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val active = am.isMusicActive
+                if (active) quietSince = 0L else if (quietSince == 0L) quietSince = System.currentTimeMillis()
+                if (active && !wasActive) btTries = 0
+                wasActive = active
+                // a name from a plain source, and then 10 s of silence: the song is over
+                if (plainShown != null && !controllerHasSong() && quietSince > 0 && System.currentTimeMillis() - quietSince > 10000) {
+                    plain.clear()
+                    plainShown = null
+                    clearNow()
+                }
+                if (!controllerHasSong() && plainShown == null) {
+                    if (active != lastGeneric) {
+                        lastGeneric = active
+                        val o = JSONObject().put("title", "").put("generic", true).put("playing", active).put("app", "bt").put("device", phoneName())
+                        Hub.lastNow = o.toString()
+                        Hub.js("window.setNowPlaying&&setNowPlaying($o)")
+                    }
+                    if (active && bt?.isConnected != true) connectBt()
+                }
+            } catch (e: Exception) { Errors.add(app, "music watch: " + e.message) }
+            main.postDelayed(this, 2000)
+        }
+    }
+
+    // ---------- covers ----------
+
+    private fun lookupArt(key: String, title: String, artist: String) {
+        if (title.isBlank()) return
+        Thread {
+            try {
+                val q = URLEncoder.encode("$title $artist".trim(), "UTF-8")
+                val json = JSONObject(String(get("https://itunes.apple.com/search?term=$q&entity=song&limit=1"), Charsets.UTF_8))
+                val url = json.optJSONArray("results")?.optJSONObject(0)?.optString("artworkUrl100", "")?.replace("100x100bb", "600x600bb") ?: ""
+                if (url.isNotEmpty()) {
+                    val bytes = get(url)
+                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    if (bmp != null) {
+                        val data = jpeg(bmp)
+                        main.post {
+                            if (artKey == key) {
+                                artData = data
+                                if (controllerHasSong()) push() else if (plainShown != null) showPlainOrClear()
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+            }
+        }.start()
+    }
+
+    private fun get(url: String): ByteArray {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 6000
+        c.readTimeout = 10000
+        return try { c.inputStream.use { it.readBytes() } } finally { c.disconnect() }
+    }
+
+    private fun jpeg(src: Bitmap): String = try {
+        val b = Bitmap.createScaledBitmap(src, 360, 360, true)
+        val out = ByteArrayOutputStream()
+        b.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+    } catch (e: Exception) {
+        ""
+    }
+}
