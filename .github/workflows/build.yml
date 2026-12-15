@@ -62,7 +62,9 @@ jobs:
           echo "${{ github.run_number }}" > app/src/main/assets/web/version.txt
 
       - name: Build the APK
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log || { grep -E "^e: |error:|What went wrong" -A3 build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done; exit 1; }
 
       - name: Prepare the site
         run: |
