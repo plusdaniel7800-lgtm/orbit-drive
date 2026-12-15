@@ -193,6 +193,8 @@ object MusicSources {
 
     // ---------- 3. maker and Chinese Bluetooth broadcasts ----------
 
+    private const val A2DP_STATE = "android.bluetooth.a2dpsink.profile.action.PLAYING_STATE_CHANGED"
+
     private val BROADCASTS = listOf(
         "com.tw.music.action.musicinfo", "com.tw.bt.action.music_info", "com.tw.bt.music.info", "com.tw.music.update",
         "com.tw.bt.music.update", "com.tw.music.action.update", "com.tw.btmusic.info",
@@ -227,8 +229,6 @@ object MusicSources {
             } catch (e: Exception) { Errors.add(app, "music broadcast: " + e.message) }
         }
     }
-
-    private const val A2DP_STATE = "android.bluetooth.a2dpsink.profile.action.PLAYING_STATE_CHANGED"
 
     /** Whether the phone is sending music over Bluetooth (null: the unit never said). */
     private var phonePlaying: Boolean? = null
