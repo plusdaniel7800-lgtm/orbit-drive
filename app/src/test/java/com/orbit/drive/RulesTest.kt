@@ -107,4 +107,118 @@ class RulesTest {
         assertEquals(null, Rules.weatherFor("""{"error":true}"""))
         assertEquals(null, Rules.weatherFor("not json"))
     }
+
+    @Test
+    fun barFitsTheRealScreen() {
+        // the unit reports 1920 to the bar while the screen is 1280 wide: the width Orbit itself measured wins
+        assertEquals(1280, Rules.screenWidth(savedPx = 1280, reportedPx = 1920))
+        assertEquals(1920, Rules.screenWidth(savedPx = 0, reportedPx = 1920))
+        assertEquals(listOf(1280, 84), Rules.barBox(1280, 100, false).toList())
+        assertEquals(listOf(420, 100), Rules.barBox(1280, 100, true).toList())
+        assertEquals(listOf(1280, 67), Rules.barBox(1280, 80, false).toList())
+        assertEquals(listOf(1280, 50), Rules.barBox(1280, 5, false).toList())   // never smaller than 60%
+        assertEquals(listOf(1024, 67), Rules.barBox(1024, 100, false).toList())
+    }
+
+    @Test
+    fun barClearsTheUnitsOwnStrip() {
+        assertEquals(52, Rules.barLift(1280, userPx = null, topway = true, liftedByAndroid = false))
+        assertEquals(0, Rules.barLift(1280, userPx = null, topway = true, liftedByAndroid = true))
+        assertEquals(0, Rules.barLift(1280, userPx = null, topway = false, liftedByAndroid = false))
+        assertEquals(30, Rules.barLift(1280, userPx = 30, topway = true, liftedByAndroid = true))
+        assertEquals(0, Rules.barLift(1280, userPx = 0, topway = true, liftedByAndroid = false))
+        assertEquals(78, Rules.barLift(1920, userPx = null, topway = true, liftedByAndroid = false))
+    }
+
+    @Test
+    fun songNamesAsTopwaySendsThem() {
+        assertEquals("Song" to "Singer", Rules.songFrom(mapOf("musicTitle" to " Song ", "musicaArtist" to "Singer")))
+        assertEquals("Song" to "Singer", Rules.songFrom(mapOf("trackTitle" to "Song", "artist" to "Singer")))
+        assertEquals("Song" to "", Rules.songFrom(mapOf("TITLE" to "Song")))
+        assertEquals("a" to "", Rules.songFrom(mapOf("musicTitle" to "", "musicPath" to "/mnt/usb/a.mp3")))
+        assertEquals(null, Rules.songFrom(mapOf("artist" to "Singer", "musicTitle" to " ")))
+    }
+
+    @Test
+    fun onlyTheMakersPhoneBooks() {
+        assertTrue(Rules.isPhoneBook("com.tw.bt", "com.tw.bt.phonebook"))
+        assertTrue(Rules.isPhoneBook("com.tw.bt", "com.tw.bt.provider"))
+        assertTrue(Rules.isPhoneBook("com.goodocom.gocsdk", "com.goodocom.contacts"))
+        assertFalse(Rules.isPhoneBook("com.facebook.katana", "com.facebook.katana.provider.call"))
+        assertFalse(Rules.isPhoneBook("com.whatsapp", "com.whatsapp.provider.contact"))
+        assertFalse(Rules.isPhoneBook("com.tw.notebooks", "com.tw.notebooks.files"))
+    }
+
+    @Test
+    fun topwayCodesOnlyWhenKnown() {
+        assertEquals(19, Rules.xtCode("btCall", mapOf("btCall" to 19), "v9"))
+        assertEquals(21, Rules.xtCode("btCall", mapOf("btCall" to 21), "v2022.02.17"))     // the service's own table wins
+        assertEquals(19, Rules.xtCode("btCall", emptyMap(), "v2022.02.17"))
+        assertEquals(null, Rules.xtCode("btCall", emptyMap(), "v2024.01.01"))              // unknown version: never guess
+        assertEquals(null, Rules.xtCode("btCall", mapOf("other" to 1), "v2022.02.17"))     // table without it: not on this unit
+        assertEquals(null, Rules.xtCode("killProject", mapOf("killProject" to 50), "v2022.02.17"))
+    }
+
+    @Test
+    fun callPartyInAnyOrder() {
+        assertEquals("0521112233" to "Dan", Rules.callParty("Dan", "0521112233"))
+        assertEquals("+972521112233" to "", Rules.callParty("+972521112233", null))
+        assertEquals("052-1112233" to "Dan", Rules.callParty("052-1112233", "Dan"))
+        assertEquals("" to "Dan", Rules.callParty("", "Dan"))
+    }
+
+    @Test
+    fun callsBecomeRecents() {
+        val w = CallWatch()
+        // answered incoming
+        assertEquals(null, w.onState(CallWatch.INCOMING, "0521112233", "", 1000))
+        assertEquals(null, w.onState(CallWatch.ACTIVE, "0521112233", "", 2000))
+        assertEquals(CallRecord("0521112233", "", "in", 1000), w.onState(CallWatch.ENDED, "0521112233", "", 9000))
+        // missed
+        w.onState(CallWatch.INCOMING, "0530000000", "", 10000)
+        assertEquals("miss", w.onState(CallWatch.ENDED, "", "", 12000)?.type)
+        // dialled, number arrives late
+        w.onState(CallWatch.DIALING, "", "", 20000)
+        w.onState(CallWatch.ACTIVE, "0540000000", "Noa", 21000)
+        assertEquals(CallRecord("0540000000", "Noa", "out", 20000), w.onState(CallWatch.ENDED, "", "", 30000))
+        // nothing going on, or no number: no record
+        assertEquals(null, w.onState(CallWatch.ENDED, "", "", 31000))
+        w.onState(CallWatch.INCOMING, "", "", 40000)
+        assertEquals(null, w.onState(CallWatch.ENDED, "", "", 41000))
+    }
+
+    @Test
+    fun contactsFromThePhoneOverWifi() {
+        val got = ArrayList<String>()
+        val s = ShareServer("123456", { "<p>contacts</p>" }) { got += it; 2 }
+        val port = s.start(0)
+        fun send(path: String, body: String? = null): Pair<Int, String> {
+            val u = java.net.URL("http://127.0.0.1:$port$path").openConnection() as java.net.HttpURLConnection
+            if (body != null) { u.requestMethod = "POST"; u.doOutput = true; u.outputStream.use { it.write(body.toByteArray()) } }
+            val code = u.responseCode
+            return code to ((if (code < 400) u.inputStream else u.errorStream)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: "")
+        }
+        try {
+            assertEquals(200, send("/").first)
+            assertEquals(404, send("/etc/passwd").first)
+            assertEquals(403, send("/up?code=000000", "BEGIN:VCARD").first)
+            assertEquals(0, got.size)
+            assertEquals(200 to "2", send("/up?code=123456", "BEGIN:VCARD דני"))
+            assertEquals(listOf("BEGIN:VCARD דני"), got)
+            // guessing the code: closed after 10 wrong tries, even for the right code
+            for (i in 1..10) send("/up?code=00000$i".take(16), "x")
+            assertEquals(403, send("/up?code=123456", "BEGIN:VCARD").first)
+        } finally { s.stop() }
+    }
+
+    @Test
+    fun shareServerSurvivesRubbish() {
+        val s = ShareServer("123456", { "" }) { 1 }
+        val port = s.start(0)
+        try {
+            java.net.Socket("127.0.0.1", port).use { it.getOutputStream().write("\r\n\r\n".toByteArray()) }
+            java.net.Socket("127.0.0.1", port).use { it.getOutputStream().write("POST /up?code=123456 HTTP/1.1\r\nContent-Length: 99999999999\r\n\r\n".toByteArray()); assertTrue(it.getInputStream().readBytes().toString(Charsets.UTF_8).contains("413")) }
+            java.net.Socket("127.0.0.1", port).use { it.getOutputStream().write("GET / HTTP/1.1\r\n\r\n".toByteArray()); assertTrue(it.getInputStream().readBytes().toString(Charsets.UTF_8).contains("200")) }
+        } finally { s.stop() }
+    }
 }

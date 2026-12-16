@@ -19,7 +19,7 @@ object Diag {
 
         val hasPpl = CarData.has(ctx, Manifest.permission.READ_CONTACTS)
         val ppl = JSONArray(CarData.contacts(ctx)).length()
-        add("אנשי קשר (אחרי איחוד)", ppl > 0, if (!hasPpl) "אין הרשאה" else if (ppl == 0) "0 מכל המקורות. אפשר לייבא קובץ vcf ממסך הטלפון" else "$ppl אנשי קשר", if (!hasPpl) "app-settings" else "")
+        add("אנשי קשר (אחרי איחוד)", ppl > 0, if (!hasPpl) "אין הרשאה" else if (ppl == 0) "0 מכל המקורות. הדרך הבטוחה: מסך הטלפון > ״קבלה מהאייפון״" else "$ppl אנשי קשר", if (!hasPpl) "app-settings" else "")
         // one row per place contacts come from, with how many each gave
         for ((name, n) in synchronized(CarData) { LinkedHashMap(CarData.contactSources) }) add("אנשי קשר · $name", n > 0, if (n < 0) "נכשל (ראה שגיאות)" else "$n")
         val pb = Prefs.get(ctx).getString("pbSource", "") ?: ""
@@ -28,7 +28,11 @@ object Diag {
 
         val hasLog = CarData.has(ctx, Manifest.permission.READ_CALL_LOG)
         val rec = JSONArray(CarData.recents(ctx)).length()
-        add("שיחות אחרונות", rec > 0, if (!hasLog) "אין הרשאה" else "$rec שיחות")
+        add("שיחות אחרונות", rec > 0, "$rec שיחות" + (if (!hasLog) " · אין הרשאה ליומן" else "") + " · ש-Orbit שמע בעצמו: ${Phone.log().length()}")
+        add("שירות הטלפון של Topway", Phone.status.startsWith("מחובר"), Phone.status)
+        add("חיבור הטלפון לפי המכשיר", Phone.connected == true, when (Phone.connected) { true -> "מחובר"; false -> "לא מחובר. CarPlay אלחוטי מנתק לפעמים את הבלוטות' הרגיל"; null -> "המכשיר לא דיווח" })
+        val pseen = Errors.seenList(ctx, "phoneSeen")
+        if (pseen.isNotEmpty()) add("אירועי טלפון שנקלטו", true, pseen.joinToString(", "))
 
         val gps = CarData.gpsOn(ctx)
         val fix = Hub.lastLoc
@@ -52,7 +56,7 @@ object Diag {
         val phone = MusicSources.phoneName()
         add("טלפון מחובר בבלוטות'", phone.isNotEmpty(), phone.ifEmpty { "לא זוהה חיבור מאז ההדלקה" })
         add("TWUtil של Topway", true, if (MusicSources.twUtilPresent()) "קיים במכשיר (לא בשימוש, כדי לא לשנות הגדרות ברכב)" else "לא קיים")
-        add("בהירות המכשיר", Settings.System.canWrite(ctx), if (Settings.System.canWrite(ctx)) "מאושר" else "רק בתוך Orbit")
+        add("בהירות המכשיר", Settings.System.canWrite(ctx), if (Settings.System.canWrite(ctx)) "מאושר" else "רק בתוך Orbit. באישור אחד היא תעבוד בכל המכשיר", "write-settings")
         val female = Speech.isFemale()
         add("קול הברכה", Speech.ready() && female,
             if (!Speech.ready()) "מנוע הדיבור עוד לא מוכן" else if (female) "קול: ${Speech.voiceName}" else "קול: ${Speech.voiceName.ifEmpty { "ברירת מחדל" }}. אין קול נשי מותקן: התקן קולות של Google (אנגלית)", "tts")
@@ -64,6 +68,7 @@ object Diag {
         val lastGreet = Prefs.get(ctx).getLong("lastGreet", 0L)
         add("ברכה אחרונה", lastGreet > 0, if (lastGreet == 0L) "עוד לא" else android.text.format.DateFormat.format("HH:mm dd/MM", lastGreet).toString() + " · בכל התנעה, לא יותר מפעם ב-5 דקות")
 
+        OverlayService.where.takeIf { it.isNotEmpty() }?.let { add("מקום הפס התחתון", true, it) }
         val media = Errors.seenList(ctx, "mediaSeen")
         add("מקורות מוזיקה שזוהו", media.isNotEmpty(), if (media.isEmpty()) "עוד לא זוהה נגן. הפעל שיר ובדוק שוב" else media.joinToString(", "))
 

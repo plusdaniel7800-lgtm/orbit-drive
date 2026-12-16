@@ -84,6 +84,8 @@ object Launcher {
         if (!ok) Hub.toast("האפליקציה לא נמצאה במכשיר")
     }
 
+    private val barTest = android.os.Handler(android.os.Looper.getMainLooper())
+
     fun open(ctx: Context, k: String) {
         when (k) {
             "nav" -> launch(ctx, Prefs.get(ctx).getString("navApp", "waze") ?: "waze")
@@ -96,11 +98,13 @@ object Launcher {
             "overlay" -> settings(ctx, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName)))
             // the speech voices screen (to install Google's female English voices); the main settings when the unit hides it
             "tts" -> if (!settings(ctx, Intent("com.android.settings.TTS_SETTINGS"))) settings(ctx, Intent(Settings.ACTION_SETTINGS))
+            "write-settings" -> settings(ctx, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + ctx.packageName)))
             "notif" -> settings(ctx, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             "test-bar" -> {
                 if (!Settings.canDrawOverlays(ctx)) Hub.toast("צריך אישור להופיע מעל אפליקציות")
                 OverlayService.show(ctx)
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (Hub.mainVisible) OverlayService.hide() }, 8000)
+                barTest.removeCallbacksAndMessages(null)
+                barTest.postDelayed({ if (Hub.mainVisible) OverlayService.hide() }, 8000)
             }
             "app-settings" -> settings(ctx, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)))
             "btphone" -> if (!launchPkg(ctx, findPkg(ctx, FIND.getValue("btphone")))) Hub.toast("לא נמצאה אפליקציית הטלפון של המכשיר")
@@ -109,6 +113,8 @@ object Launcher {
     }
 
     fun call(ctx: Context, number: String) {
+        // through the connected phone when the unit's Bluetooth takes the number; its own call screen comes up
+        if (Phone.dial(number)) { Hub.toast("מחייג דרך הטלפון"); return }
         val uri = Uri.parse("tel:" + Uri.encode(number))
         val canCall = ContextCompat.checkSelfPermission(ctx, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
         if (!(canCall && start(ctx, Intent(Intent.ACTION_CALL, uri)))) start(ctx, Intent(Intent.ACTION_DIAL, uri))

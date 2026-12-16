@@ -35,6 +35,8 @@ class Bridge(ctx: Context) {
         p.edit().putLong("lastGreet", now).apply()
         return true
     }
+    /** The page for handing contacts over from the phone by Wi-Fi: open ("on") or closed. */
+    @JavascriptInterface fun shareContacts(on: Boolean) { Thread { if (on) ContactShare.start(app) else ContactShare.stop() }.start() }
     /** Opens the file picker for a contacts file (.vcf). */
     @JavascriptInterface fun pickContacts() { ui.post { (Hub.activity?.get() as? MainActivity)?.pickContacts() } }
 }
