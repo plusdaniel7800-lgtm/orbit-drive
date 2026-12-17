@@ -33,7 +33,7 @@ object Phone {
     private const val SERVICE = "com.tw.service.xt.aidl.ITWCommandAidl"
     private const val CALLBACK = "com.tw.service.xt.aidl.ITWCommandCallbackAidl"
     private const val HFP_CALL = "android.bluetooth.headsetclient.profile.action.AG_CALL_CHANGED"
-    private val EVENTS = mapOf("onBtPhoneStatus" to 3, "onBtCallStatus" to 4, "onBtConnectedStatus" to 5)
+    private val EVENTS = mapOf("onBtPhoneStatus" to 3, "onBtCallStatus" to 4, "onBtConnectedStatus" to 5, "onReverseStatus" to 6)
 
     private lateinit var app: Context
     private var started = false
@@ -49,6 +49,10 @@ object Phone {
     /** What the unit's Bluetooth says: a phone is connected, is not, or (null) it never said. */
     @Volatile var connected: Boolean? = null
         private set
+    /** When the car went into reverse (0: not in reverse). The unit shows its camera then, and Orbit stays out of the way. */
+    @Volatile private var reverseAt = 0L
+    fun reversing(): Boolean = Rules.reversing(reverseAt, System.currentTimeMillis())
+
     /** For the unit check. */
     @Volatile var status = "לא נמצא במכשיר"
         private set
@@ -96,12 +100,13 @@ object Phone {
                     // these two answer through the callback
                     send("btGetConnectedStatus")
                     send("btGetPhoneStatus")
+                    send("getReverseStatus")
                 } catch (e: Throwable) { status = "נכשל: " + e.message; Errors.add(app, "topway link: " + e.message) }
             }
         }
 
         // Android reconnects by itself when the service comes back
-        override fun onServiceDisconnected(name: ComponentName) { remote = null; connected = null }
+        override fun onServiceDisconnected(name: ComponentName) { remote = null; connected = null; reverseAt = 0L }
     }
 
     /** The service's own list of action numbers, read from its app: right for whatever version is installed. Empty when it cannot be read. */
@@ -145,6 +150,12 @@ object Phone {
                         main.post { onConnected(v != 0) }
                     }
                     "onBtPhoneStatus" -> Errors.seen(app, "phoneSeen", "טלפון=" + data.readInt())
+                    "onReverseStatus" -> {
+                        val v = data.readInt()
+                        Errors.seen(app, "reverseSeen", "$v")
+                        reverseAt = if (v != 0) System.currentTimeMillis() else 0L
+                        main.post { OverlayService.sync() }
+                    }
                     "onBtCallStatus" -> {
                         val st = data.readInt()
                         val (number, name) = Rules.callParty(data.readString(), data.readString())
@@ -240,6 +251,13 @@ object Phone {
 
     /** Calls Orbit heard itself, newest first: {"number","name","type","at"}. */
     fun log(): JSONArray = try { JSONArray(Prefs.get(app).getString("callLog", "[]")) } catch (e: Exception) { JSONArray() }
+
+    /** What Android's own Bluetooth knows, for the unit check: no paired phone here means the unit uses a separate Bluetooth chip. */
+    @SuppressLint("MissingPermission")
+    fun androidBt(ctx: Context): String = try {
+        @Suppress("DEPRECATION") val a = BluetoothAdapter.getDefaultAdapter()
+        if (a == null) "אין" else "מכשירים מוכרים: ${a.bondedDevices?.size ?: 0} · מחוברים: ${connectedNames(ctx).size}"
+    } catch (e: Exception) { "אין גישה" }
 
     /** Names of paired phones that are connected right now (asks Android, for a phone that connected before Orbit started). */
     @SuppressLint("MissingPermission")

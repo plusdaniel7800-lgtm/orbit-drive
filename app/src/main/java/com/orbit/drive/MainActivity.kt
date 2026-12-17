@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
         Thread { Controls.applySound(this) }.start()
         ui.postDelayed(wxTick, 10 * 60_000L)
         VolumeWatcher.start(this)
+        OverlayService.watch(this)
         Web.setup(this, web, Bridge(this), false) { onReady() }
         Hub.loadMain(web)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -276,6 +277,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        Hub.mainStarted = true
+    }
+
     override fun onResume() {
         super.onResume()
         Hub.mainVisible = true
@@ -312,6 +318,7 @@ class MainActivity : ComponentActivity() {
      *  Not over a settings screen Orbit opened, and not when the screen just went off. */
     override fun onStop() {
         super.onStop()
+        Hub.mainStarted = false
         val awake = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive
         if (Rules.barAllowed(Hub.ownSettingsOpen, awake, isFinishing || isChangingConfigurations)) OverlayService.show(this)
     }
