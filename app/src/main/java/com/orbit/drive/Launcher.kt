@@ -67,6 +67,7 @@ object Launcher {
         if (pkg == null || pkg == ctx.packageName) return false
         val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false
         val ok = start(ctx, i)
+        if (ok && Rules.isCarplay(pkg)) Zlink.hint(ctx)
         if (ok) {
             Hub.ownSettingsOpen = !withBar
             if (withBar) OverlayService.show(ctx)

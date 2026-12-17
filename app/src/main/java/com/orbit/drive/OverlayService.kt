@@ -28,6 +28,8 @@ class OverlayService : Service() {
         @Volatile var wanted = false
 
         fun show(ctx: Context) {
+            // the reversing camera has the screen: the bar comes back by itself right after
+            if (Phone.reversing()) return
             wanted = true
             inst?.let { it.reveal(); return }
             if (!Settings.canDrawOverlays(ctx)) {
@@ -62,6 +64,45 @@ class OverlayService : Service() {
             inst?.stopSelf()
         }
 
+        private val ticker = android.os.Handler(android.os.Looper.getMainLooper())
+        private var watching: Context? = null
+        private var triedAt = 0L
+        /** How many times the bar was missing and was put back, for the unit check. */
+        @Volatile var rescued = 0
+
+        /** Looks every 3 seconds whether the bar is where it should be. Safe to call many times. */
+        fun watch(ctx: Context) {
+            if (watching != null) return
+            watching = ctx.applicationContext
+            ticker.postDelayed(tick, 3000)
+        }
+
+        private val tick = object : Runnable {
+            override fun run() {
+                sync()
+                ticker.postDelayed(this, 3000)
+            }
+        }
+
+        /** Puts the bar back when it is missing, and takes it away while the car reverses. Main thread only. */
+        fun sync() {
+            val ctx = watching ?: return
+            try {
+                if (Phone.reversing()) { triedAt = 0L; if (inst?.showing() == true) hide(); return }
+                val awake = (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
+                if (!Rules.barShouldShow(Hub.mainStarted, Hub.settingsAge(), awake, false)) return
+                val now = android.os.SystemClock.elapsedRealtime()
+                val s = inst
+                if (s != null && s.showing()) return
+                if (!Settings.canDrawOverlays(ctx) || (triedAt > 0 && now - triedAt < 10_000L)) return
+                triedAt = now
+                rescued++
+                // the system took its window away: build a new one
+                if (s != null && s.lost()) { s.stopSelf(); ticker.postDelayed({ if (!Hub.mainStarted) show(ctx) }, 1500) }
+                else show(ctx)
+            } catch (e: Exception) { Errors.add(ctx, "bar watch: " + e.message) }
+        }
+
         /** No approval to draw over apps: ask again, at most once an hour. */
         private fun askAgain(ctx: Context) {
             val p = Prefs.get(ctx)
@@ -76,12 +117,19 @@ class OverlayService : Service() {
     private var wm: WindowManager? = null
     private var lp: WindowManager.LayoutParams? = null
     private var mini = false
+    private val bornAt = android.os.SystemClock.elapsedRealtime()
+
+    /** The bar's window is gone although the service lives (not in its first seconds, while it is being put up). */
+    private fun lost(): Boolean = android.os.SystemClock.elapsedRealtime() - bornAt > 5000 && web?.isAttachedToWindow != true
+    private fun showing(): Boolean = !lost() && web?.visibility == View.VISIBLE
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         inst = this
+        MusicSources.start(this)
+        watch(this)
         startForeground(7, notification())
         val w = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         wm = w
@@ -118,7 +166,11 @@ class OverlayService : Service() {
         if (wanted) reveal() else conceal()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // no intent: Android closed Orbit for memory and has now brought the bar back
+        if (intent == null) sync()
+        return START_STICKY
+    }
 
     private fun screenW(): Int = Rules.screenWidth(Prefs.get(this).getInt("screenW", 0), resources.displayMetrics.widthPixels)
     private fun pct(): Int = Prefs.get(this).getString("cfg_dockPct", null)?.toDoubleOrNull()?.toInt()?.coerceIn(60, 130) ?: 100

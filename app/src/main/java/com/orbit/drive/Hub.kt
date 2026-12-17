@@ -20,6 +20,12 @@ object Hub {
     var mainVisible = false
     /** Orbit itself opened a settings screen (Wi-Fi, Bluetooth, approvals): no bar over it. */
     @Volatile var ownSettingsOpen = false
+        set(v) { field = v; if (v) ownSettingsAt = android.os.SystemClock.elapsedRealtime() }
+    private var ownSettingsAt = 0L
+    /** How long ago that was; -1 when none is open. */
+    fun settingsAge(): Long = if (ownSettingsOpen) android.os.SystemClock.elapsedRealtime() - ownSettingsAt else -1L
+    /** Orbit's own screen is in front (also under a small system question). */
+    @Volatile var mainStarted = false
     private val ui = Handler(Looper.getMainLooper())
 
     /** Runs JavaScript in both screens. */

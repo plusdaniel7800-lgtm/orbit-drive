@@ -17,6 +17,20 @@ object Diag {
             out.put(o)
         }
 
+        // ---- first: what is still open on this unit ----
+        val btOk = android.os.Build.VERSION.SDK_INT < 31 || CarData.has(ctx, Manifest.permission.BLUETOOTH_CONNECT)
+        add("הרשאת בלוטות'", btOk, (if (btOk) "יש" else "חסרה! בלעדיה אין שמות שירים: אשר ״מכשירים בקרבת מקום״") + " · אנדרואיד ${android.os.Build.VERSION.RELEASE}", if (btOk) "" else "app-settings")
+        add("בלוטות' של אנדרואיד", Phone.connectedNames(ctx).isNotEmpty(), Phone.androidBt(ctx) + Errors.seenList(ctx, "btSeen").let { if (it.isEmpty()) "" else " · " + it.joinToString(", ") })
+        val songs = MusicSources.learned
+        add("הודעות שיר באפליקציות היצרן", songs.isNotEmpty(), if (songs.isEmpty()) "לא נמצאו" else "${songs.size}: " + songs.take(14).joinToString(", "))
+        val zl = Errors.seenList(ctx, "zlinkSeen")
+        add("מצב CarPlay", Zlink.state == "CONNECTED", when (Zlink.state) { "CONNECTED" -> "מחובר"; "CONNECTING" -> "מתחבר"; "OFF" -> "מנותק"; else -> "עוד לא דיווח" } + (if (zl.isEmpty()) "" else " · " + zl.joinToString(", ")))
+        val hot = Zlink.onIphoneHotspot(ctx)
+        add("אינטרנט מהאייפון (נקודה אישית)", !hot, if (hot) "פעיל. יכול לתקוע CarPlay אלחוטי" else "לא בשימוש")
+        val rev = Errors.seenList(ctx, "reverseSeen")
+        add("הילוך אחורי", rev.isNotEmpty(), if (rev.isEmpty()) "המכשיר עוד לא דיווח. שלב לרוורס ובדוק שוב" else "דווח: " + rev.joinToString(", ") + (if (Phone.reversing()) " · עכשיו ברוורס" else ""))
+        add("הפס הוחזר אוטומטית", true, "${OverlayService.rescued} פעמים מאז ההדלקה")
+
         val hasPpl = CarData.has(ctx, Manifest.permission.READ_CONTACTS)
         val ppl = JSONArray(CarData.contacts(ctx)).length()
         add("אנשי קשר (אחרי איחוד)", ppl > 0, if (!hasPpl) "אין הרשאה" else if (ppl == 0) "0 מכל המקורות. הדרך הבטוחה: מסך הטלפון > ״קבלה מהאייפון״" else "$ppl אנשי קשר", if (!hasPpl) "app-settings" else "")

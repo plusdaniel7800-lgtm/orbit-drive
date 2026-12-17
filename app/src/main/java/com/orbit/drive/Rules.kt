@@ -12,14 +12,64 @@ object Rules {
     fun barAllowed(ownSettingsOpen: Boolean, screenOn: Boolean, finishing: Boolean): Boolean =
         !ownSettingsOpen && screenOn && !finishing
 
+    /**
+     * Whether the bar belongs on the screen right now; asked every few seconds, so the bar comes back whatever took it away.
+     * settingsAgeMs: how long ago Orbit opened a settings screen (-1: none is open). The bar stays away from it for 90 seconds only,
+     * because nobody tells Orbit when the user goes from there straight to another app.
+     */
+    fun barShouldShow(orbitInFront: Boolean, settingsAgeMs: Long, screenOn: Boolean, reversing: Boolean): Boolean =
+        !orbitInFront && screenOn && !reversing && settingsAgeMs !in 0 until 90_000L
+
+    /** The car is in reverse since atMs (0: it is not). Forgotten after 5 minutes, in case the end was never reported. */
+    fun reversing(atMs: Long, nowMs: Long): Boolean = atMs > 0 && nowMs - atMs in 0 until 5 * 60_000L
+
     /** A missing approval (overlay, notification access) is asked for again, but not more than once an hour. */
     fun mayAskAgain(nowMs: Long, lastAskMs: Long): Boolean = nowMs - lastAskMs >= HOUR
 
     /** Words in a package name that mark a music or Bluetooth player (the unit's own, CarPlay boxes, Chinese BT stacks). */
     private val MUSIC_WORDS = listOf(
         "music", "btmusic", "bluetooth", "a2dp", "zlink", "tlink", "carplay", "carlink", "autokit",
-        "audio", "media", "player", "dofun", ".bt", "com.tw.", "gocsdk", "goodocom"
+        "audio", "media", "player", ".bt", "btmusic", "gocsdk", "goodocom"
     )
+
+    /** An iPhone that shares its internet always gives out 172.20.10.x. gateway: as Android's DhcpInfo holds it (first number lowest). */
+    fun isIphoneHotspot(gateway: Int): Boolean =
+        (gateway and 0xFF) == 172 && (gateway shr 8 and 0xFF) == 20 && (gateway shr 16 and 0xFF) == 10
+
+    /** CarPlay's state from ZLINK's own status messages: "" (never said), CONNECTING, CONNECTED or OFF. */
+    fun linkState(before: String, status: String, mode: String?): String = when {
+        status == "CONNECTED" -> "CONNECTED"
+        status == "DISCONNECT" || mode == "none" -> "OFF"
+        status.startsWith("MAIN_") || status.startsWith("PHONE_CALL") || before == "CONNECTED" || mode == null -> before
+        else -> "CONNECTING"
+    }
+
+    private val ACTION_OWNERS = listOf("com.tw.", "com.dofun.", "com.goodocom.", "com.gocsdk.", "com.goc.", "com.zjinnova.", "com.android.")
+    private val ACTION_WORDS = listOf("musicinfo", "music_info", "music.info", "btmusic", "metachanged", "metadata", "track", "elementattr", "id3", "songinfo", "song_info", "mediainfo", "media_info")
+
+    /** Names of song messages found in the code of the maker's own apps, so Orbit can listen to the ones this firmware really uses. */
+    fun musicActions(code: ByteArray): Set<String> {
+        val out = LinkedHashSet<String>()
+        var start = -1
+        for (i in 0..code.size) {
+            val c = if (i < code.size) code[i].toInt() else 0
+            val ok = c in 97..122 || c in 65..90 || c in 48..57 || c == 46 || c == 95
+            if (ok) { if (start < 0) start = i; continue }
+            if (start >= 0 && i - start in 10..90) {
+                val run = String(code, start, i - start, Charsets.ISO_8859_1)
+                // the byte before the text is its length and may look like a letter
+                val at = run.indexOf("com.")
+                if (at in 0..1) {
+                    val s = run.substring(at)
+                    val low = s.lowercase()
+                    if (ACTION_OWNERS.any { low.startsWith(it) } && ACTION_WORDS.any { low.contains(it) }) out += s
+                }
+            }
+            start = -1
+            if (out.size >= 60) break
+        }
+        return out
+    }
 
     fun isMusicSource(pkg: String): Boolean {
         val p = pkg.lowercase()
@@ -189,7 +239,7 @@ object Rules {
     private val XT_2022 = mapOf(
         "registerTWCommandCallback" to 1, "unRegisterTWCommandCallback" to 2,
         "btCall" to 19, "btAccept" to 20, "btHangUP" to 21, "btPlayMusic" to 23, "btPre" to 24, "btNext" to 25,
-        "btGetPhoneStatus" to 26, "btGetConnectedStatus" to 28
+        "btGetPhoneStatus" to 26, "btGetConnectedStatus" to 28, "getReverseStatus" to 52
     )
 
     /**

@@ -99,7 +99,13 @@ object MusicSources {
             val f = IntentFilter().apply { addAction(BluetoothDevice.ACTION_ACL_CONNECTED); addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED) }
             ContextCompat.registerReceiver(app, aclReceiver, f, ContextCompat.RECEIVER_EXPORTED)
         } catch (e: Exception) { Errors.add(app, "bt watch: " + e.message) }
+        // a new version of Orbit: forget what earlier versions wrote down about players, so the unit check shows today's truth
+        val p = Prefs.get(app)
+        if (p.getInt("seenFor", 0) != BuildConfig.VERSION_CODE)
+            p.edit().putInt("seenFor", BuildConfig.VERSION_CODE).remove("mediaSeen").remove("notifSeen").remove("phoneSeen").remove("btSeen").remove("zlinkSeen").remove("reverseSeen").apply()
         Phone.start(app)
+        Zlink.start(app)
+        learn()
         main.postDelayed(watch, 1500)
         connectBt()
     }
@@ -160,14 +166,23 @@ object MusicSources {
     // ---------- 2. Android's Bluetooth music service ----------
 
     private var bt: MediaBrowser? = null
-    private val btNames = listOf(
-        "com.android.bluetooth.avrcpcontroller.BluetoothMediaBrowserService",
-        "com.android.bluetooth.a2dpsink.mbs.A2dpMediaBrowserService"
-    )
+    /** The two names Android has used, and whatever Bluetooth players this firmware declares itself. */
+    private val btNames: List<ComponentName> by lazy {
+        val known = listOf(
+            ComponentName("com.android.bluetooth", "com.android.bluetooth.avrcpcontroller.BluetoothMediaBrowserService"),
+            ComponentName("com.android.bluetooth", "com.android.bluetooth.a2dpsink.mbs.A2dpMediaBrowserService")
+        )
+        val found = try {
+            app.packageManager.queryIntentServices(Intent("android.media.browse.MediaBrowserService"), 0).map { it.serviceInfo }
+                .filter { it.packageName.contains("bluetooth") || it.packageName.startsWith("com.tw.") }.map { ComponentName(it.packageName, it.name) }
+        } catch (e: Exception) { emptyList() }
+        (found + known).distinct()
+    }
     private var btTries = 0
 
     private fun connectBt(idx: Int = 0) {
-        if (idx >= btNames.size || controllerHasSong()) return
+        // CarPlay has the phone, or is on its way: leave the Bluetooth alone
+        if (idx >= btNames.size || controllerHasSong() || Zlink.busy()) return
         if (idx == 0) {
             if (btTries >= 3) return
             btTries++
@@ -176,15 +191,15 @@ object MusicSources {
         }
         try {
             var b: MediaBrowser? = null
-            b = MediaBrowser(app, ComponentName("com.android.bluetooth", btNames[idx]), object : MediaBrowser.ConnectionCallback() {
+            b = MediaBrowser(app, btNames[idx], object : MediaBrowser.ConnectionCallback() {
                 override fun onConnected() {
-                    Errors.seen(app, "mediaSeen", "bt-service:" + btNames[idx].substringAfterLast('.'))
+                    Errors.seen(app, "mediaSeen", "bt-service:" + btNames[idx].shortClassName)
                     try {
                         val c = MediaController(app, b!!.sessionToken)
                         if (!controllerHasSong()) follow(c, "bt-service")
                     } catch (e: Exception) { Errors.add(app, "bt music: " + e.message) }
                 }
-                override fun onConnectionFailed() { connectBt(idx + 1) }
+                override fun onConnectionFailed() { Errors.seen(app, "btSeen", btNames[idx].className.substringAfterLast('.') + " x"); connectBt(idx + 1) }
             }, null)
             bt = b
             b.connect()
@@ -209,6 +224,45 @@ object MusicSources {
         "com.android.getelementattrrsp", "com.tw.music.info", A2DP_STATE
     )
 
+    /** Song messages found inside the maker's own apps on this unit (see Rules.musicActions). */
+    @Volatile var learned: Set<String> = emptySet()
+        private set
+
+    /** Reads the maker's music, Bluetooth and CarPlay apps once per version of them, and listens to every song message named there. */
+    private fun learn() = Thread {
+        try {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_LOWEST)
+            val pk = app.packageManager.getInstalledPackages(0).filter { p ->
+                val n = p.packageName.lowercase()
+                n == "com.android.bluetooth" || n.startsWith("com.zjinnova") ||
+                    (listOf("com.tw.", "com.dofun.", "com.goodocom", "com.gocsdk").any { n.startsWith(it) } && listOf("bt", "bluetooth", "music", "launcher", "media", "service", "goc").any { n.contains(it) })
+            }
+            val stamp = pk.map { it.packageName + it.lastUpdateTime }.sorted().joinToString("|").hashCode()
+            val p = Prefs.get(app)
+            val set = if (p.getInt("learnedFor", 0) == stamp) p.getStringSet("learned", emptySet()) ?: emptySet() else {
+                val out = LinkedHashSet<String>()
+                for (k in pk) try {
+                    java.util.zip.ZipFile(k.applicationInfo.sourceDir).use { z ->
+                        for (e in z.entries()) if (e.name.startsWith("classes") && e.name.endsWith(".dex") && e.size < 16_000_000L)
+                            out += Rules.musicActions(z.getInputStream(e).use { it.readBytes() })
+                    }
+                } catch (e: Throwable) { Errors.add(app, "learn ${k.packageName}: " + e.message) }
+                val s = out.take(80).toSet()
+                p.edit().putInt("learnedFor", stamp).putStringSet("learned", s).apply()
+                s
+            }
+            learned = set
+            val more = set - BROADCASTS.toSet()
+            if (more.isNotEmpty()) main.post {
+                try {
+                    val f = IntentFilter()
+                    for (a in more) f.addAction(a)
+                    ContextCompat.registerReceiver(app, metaReceiver, f, ContextCompat.RECEIVER_EXPORTED)
+                } catch (e: Exception) { Errors.add(app, "learned broadcasts: " + e.message) }
+            }
+        } catch (e: Throwable) { Errors.add(app, "learn: " + e.message) }
+    }.start()
+
     private val metaReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             try {
@@ -222,6 +276,8 @@ object MusicSources {
                 }
                 if (ex == null) return
                 @Suppress("DEPRECATION") val texts = ex.keySet().mapNotNull { k -> (ex.get(k) as? CharSequence)?.let { k to it.toString() } }.toMap()
+                    // in a message we only learned about, a bare "name" may be anything
+                    .let { if (i.action in BROADCASTS) it else it - "name" }
                 val (title, artist) = Rules.songFrom(texts) ?: return
                 val usb = i.action == "com.tw.music.info"
                 val playing = if (i.hasExtra("playing")) i.getBooleanExtra("playing", true) else if (i.hasExtra("isPlaying")) i.getBooleanExtra("isPlaying", true) else if (usb) true else phonePlaying ?: true
@@ -238,6 +294,9 @@ object MusicSources {
 
     /** The music on now comes from the phone over plain Bluetooth (not CarPlay, not the USB player). */
     fun fromPhone(): Boolean = phonePlaying == true || plainShown?.let { it.src == "broadcast" && it.app != "com.tw.music.info" } == true
+
+    /** Music with no name, while the unit says the phone is connected and it is not CarPlay: the phone's own Bluetooth music. */
+    fun namelessFromPhone(): Boolean = plainShown == null && Phone.connected == true && !Zlink.busy()
 
     /** A button was pressed: show the result at once; the unit's own event corrects it if needed. */
     fun assumePlaying(on: Boolean) {
