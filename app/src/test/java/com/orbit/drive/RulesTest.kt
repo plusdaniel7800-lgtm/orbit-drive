@@ -221,4 +221,58 @@ class RulesTest {
             java.net.Socket("127.0.0.1", port).use { it.getOutputStream().write("GET / HTTP/1.1\r\n\r\n".toByteArray()); assertTrue(it.getInputStream().readBytes().toString(Charsets.UTF_8).contains("200")) }
         } finally { s.stop() }
     }
+
+    @Test
+    fun barComesBackByItself() {
+        // another app is in front: the bar is up, whatever made it disappear
+        assertTrue(Rules.barShouldShow(orbitInFront = false, settingsAgeMs = -1, screenOn = true, reversing = false))
+        assertFalse(Rules.barShouldShow(orbitInFront = true, settingsAgeMs = -1, screenOn = true, reversing = false))
+        assertFalse(Rules.barShouldShow(orbitInFront = false, settingsAgeMs = -1, screenOn = false, reversing = false))
+        assertFalse(Rules.barShouldShow(orbitInFront = false, settingsAgeMs = -1, screenOn = true, reversing = true))
+        // a settings screen Orbit opened: away at first, but not for ever
+        assertFalse(Rules.barShouldShow(orbitInFront = false, settingsAgeMs = 5_000, screenOn = true, reversing = false))
+        assertTrue(Rules.barShouldShow(orbitInFront = false, settingsAgeMs = 90_000, screenOn = true, reversing = false))
+    }
+
+    @Test
+    fun reverseNeverSticks() {
+        assertFalse(Rules.reversing(0L, 1_000_000L))
+        assertTrue(Rules.reversing(1_000_000L, 1_060_000L))
+        assertFalse(Rules.reversing(1_000_000L, 1_000_000L + 5 * 60_000L))
+        assertFalse(Rules.reversing(2_000_000L, 1_000_000L))          // the clock jumped back
+        assertEquals(52, Rules.xtCode("getReverseStatus", emptyMap(), "2022.02.17"))
+    }
+
+    @Test
+    fun onlyRealPlayersCountAsMusic() {
+        for (p in listOf("com.dofun.dofunweather.main", "com.tw.driveperk", "com.dofun.carassistant.car", "com.tw.carinfoservice")) assertFalse(p, Rules.isMusicSource(p))
+        for (p in listOf("com.tw.music", "com.tw.bt", "com.spotify.music", "com.dofun.btmusic")) assertTrue(p, Rules.isMusicSource(p))
+    }
+
+    @Test
+    fun iphoneHotspot() {
+        fun ip(a: Int, b: Int, c: Int, d: Int) = a or (b shl 8) or (c shl 16) or (d shl 24)
+        assertTrue(Rules.isIphoneHotspot(ip(172, 20, 10, 1)))
+        assertFalse(Rules.isIphoneHotspot(ip(192, 168, 1, 1)))
+        assertFalse(Rules.isIphoneHotspot(0))
+    }
+
+    @Test
+    fun carplayStateFromZlink() {
+        assertEquals("CONNECTING", Rules.linkState("", "CONNECTING", "carplay_wireless"))
+        assertEquals("CONNECTED", Rules.linkState("CONNECTING", "CONNECTED", "carplay_wireless"))
+        assertEquals("CONNECTED", Rules.linkState("CONNECTED", "MAIN_PAGE_HIDDEN", null))
+        assertEquals("CONNECTED", Rules.linkState("CONNECTED", "PHONE_CALL_ON", "carplay_wireless"))
+        assertEquals("OFF", Rules.linkState("CONNECTED", "DISCONNECT", "carplay_wireless"))
+        assertEquals("", Rules.linkState("", "MAIN_PAGE_SHOW", null))
+    }
+
+    @Test
+    fun songActionsFromTheMakersApps() {
+        // strings inside an app are stored as: length byte, text, zero. The length can look like a letter or a digit.
+        fun s(v: String) = byteArrayOf(v.length.toByte()) + v.toByteArray() + byteArrayOf(0)
+        val dex = s("com.tw.btmusic.info") + s("com.tw.bt.service.action.current.track.changed.x") + s("com.tw.reverse.on") +
+            s("com.android.getelementattrrsp") + s("hello music info") + s("com.facebook.music.info")
+        assertEquals(setOf("com.tw.btmusic.info", "com.tw.bt.service.action.current.track.changed.x", "com.android.getelementattrrsp"), Rules.musicActions(dex))
+    }
 }
