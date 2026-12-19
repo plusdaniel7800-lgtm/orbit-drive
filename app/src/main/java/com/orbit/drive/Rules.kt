@@ -23,6 +23,21 @@ object Rules {
     /** The car is in reverse since atMs (0: it is not). Forgotten after 5 minutes, in case the end was never reported. */
     fun reversing(atMs: Long, nowMs: Long): Boolean = atMs > 0 && nowMs - atMs in 0 until 5 * 60_000L
 
+    /**
+     * The car was started again since Orbit last looked: the unit booted (its boot count changed, or its sleep total went back to the start),
+     * or it was in deep sleep for a minute or more. sleptMs: how long the unit has slept since its last boot.
+     */
+    fun newDrive(bootNow: Int, bootThen: Int, sleptNowMs: Long, sleptThenMs: Long): Boolean =
+        bootNow != bootThen || sleptNowMs - sleptThenMs >= 60_000L || sleptNowMs < sleptThenMs - 5_000L
+
+    /** The number of Topway's general action (a Bundle in, answers through onExtendedInterface): from the service itself, else as published for this version. */
+    fun xtExtended(table: Map<String, Int>, version: String): Int? =
+        table.entries.firstOrNull { it.key.contains("extendedInterface", true) }?.value ?: if (version.contains("2022.02.17")) 67 else null
+
+    private val NO_NAME = setOf("null", "unknown", "not provided", "<unknown>", "n/a")
+    /** A song or artist as the Bluetooth app says it; its filler words for "nothing" become empty. */
+    fun cleanSong(s: String?): String = (s ?: "").trim().let { if (it.lowercase() in NO_NAME) "" else it }
+
     /** A missing approval (overlay, notification access) is asked for again, but not more than once an hour. */
     fun mayAskAgain(nowMs: Long, lastAskMs: Long): Boolean = nowMs - lastAskMs >= HOUR
 
@@ -280,6 +295,47 @@ object Rules {
 
 /** A song as one source reports it. src: which source (for the unit check). */
 data class Track(val title: String, val artist: String, val app: String, val src: String)
+
+/**
+ * The phone's song as the unit's Bluetooth app answers when asked. It goes on answering with the last song after the music stopped,
+ * so a song counts as playing only while its position moves. Times are a steady clock in ms.
+ */
+class SongWatch {
+    var title = ""; private set
+    var artist = ""; private set
+    var posMs = 0; private set
+    var durMs = 0; private set
+    /** When the app last answered with a song (0: never). */
+    var at = 0L; private set
+    private var movedAt = 0L
+    /** The position has moved at least once: this unit reports it, so it can be trusted to tell playing from paused. */
+    var moves = false; private set
+    private var holdUntil = 0L
+    private var held = false
+
+    fun answer(title: String, artist: String, pos: Int, dur: Int, now: Long) {
+        if (title.isEmpty()) return
+        val same = title == this.title && artist == this.artist
+        if (at > 0 && (if (same) pos != posMs else true) && now >= holdUntil) {
+            movedAt = now
+            if (same) moves = true
+        }
+        this.title = title; this.artist = artist; posMs = maxOf(pos, 0); durMs = maxOf(dur, 0); at = now
+    }
+
+    /** A button was pressed, or the unit itself said play or pause: believed at once, while the phone catches up. */
+    fun assume(on: Boolean, now: Long) {
+        held = on
+        holdUntil = now + 3500
+        movedAt = if (on) now + 3500 else 0L
+    }
+
+    fun playing(now: Long): Boolean = if (now < holdUntil) held else movedAt > 0 && now - movedAt < 4000
+    /** The app is answering these days (it is asked every 2 seconds). */
+    fun fresh(now: Long): Boolean = at > 0 && now - at < 15_000
+    /** The phone left. */
+    fun clear() { title = ""; artist = ""; posMs = 0; durMs = 0; at = 0L; movedAt = 0L; holdUntil = 0L }
+}
 
 /** A finished call. type: in, out or miss. */
 data class CallRecord(val number: String, val name: String, val type: String, val at: Long)

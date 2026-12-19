@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.os.Binder
+import android.os.Bundle
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -32,8 +33,9 @@ object Phone {
     private const val BIND = "com.tw.service.xt.CommandService.Bind"
     private const val SERVICE = "com.tw.service.xt.aidl.ITWCommandAidl"
     private const val CALLBACK = "com.tw.service.xt.aidl.ITWCommandCallbackAidl"
+    private const val HFP_STATE = "android.bluetooth.headsetclient.profile.action.CONNECTION_STATE_CHANGED"
     private const val HFP_CALL = "android.bluetooth.headsetclient.profile.action.AG_CALL_CHANGED"
-    private val EVENTS = mapOf("onBtPhoneStatus" to 3, "onBtCallStatus" to 4, "onBtConnectedStatus" to 5, "onReverseStatus" to 6)
+    private val EVENTS = mapOf("onBtPhoneStatus" to 3, "onBtCallStatus" to 4, "onBtConnectedStatus" to 5, "onReverseStatus" to 6, "onExtendedInterface" to 8)
 
     private lateinit var app: Context
     private var started = false
@@ -51,7 +53,38 @@ object Phone {
         private set
     /** When the car went into reverse (0: not in reverse). The unit shows its camera then, and Orbit stays out of the way. */
     @Volatile private var reverseAt = 0L
-    fun reversing(): Boolean = Rules.reversing(reverseAt, System.currentTimeMillis())
+    fun reversing(): Boolean = Rules.reversing(reverseAt, System.currentTimeMillis()) || cameraOpen()
+
+    private var exitSeen = false
+    /** The firmware's own note that the reversing camera is closed (1) or open (0). Believed only on a unit that has said 1 before. */
+    @SuppressLint("PrivateApi")
+    private fun cameraOpen(): Boolean = try {
+        val v = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "sys.reverse.exit") as? String
+        if (v == "1") exitSeen = true
+        exitSeen && v == "0"
+    } catch (e: Throwable) { false }
+
+    /** Where the unit takes its sound from, as it says: 0 an app (CarPlay too), 1 radio, 3 USB music, 8 the phone's Bluetooth, 9 video; -1: never said. */
+    @Volatile var source = -1
+        private set
+
+    private var upAt = 0L
+    private var up = false
+    /** Android's own Bluetooth says a phone is connected for calls (16) or music (11). Asked at most every 3 seconds. */
+    @SuppressLint("MissingPermission")
+    private fun profileUp(): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (upAt > 0 && now - upAt < 3000) return up
+        upAt = now
+        up = try {
+            @Suppress("DEPRECATION") val a = BluetoothAdapter.getDefaultAdapter()
+            a != null && (a.getProfileConnectionState(16) == 2 || a.getProfileConnectionState(11) == 2)
+        } catch (e: Throwable) { false }
+        return up
+    }
+
+    /** A phone is connected, by any sign there is; false or null only when none of them says so. */
+    fun linked(): Boolean? = if (connected == true || profileUp() || MusicSources.songMoves()) true else connected
 
     /** For the unit check. */
     @Volatile var status = "לא נמצא במכשיר"
@@ -62,7 +95,7 @@ object Phone {
         started = true
         app = ctx.applicationContext
         try {
-            ContextCompat.registerReceiver(app, hfp, IntentFilter(HFP_CALL), ContextCompat.RECEIVER_EXPORTED)
+            ContextCompat.registerReceiver(app, hfp, IntentFilter(HFP_CALL).apply { addAction(HFP_STATE) }, ContextCompat.RECEIVER_EXPORTED)
         } catch (e: Exception) { Errors.add(app, "calls: " + e.message) }
         bind()
     }
@@ -101,6 +134,7 @@ object Phone {
                     send("btGetConnectedStatus")
                     send("btGetPhoneStatus")
                     send("getReverseStatus")
+                    askSource()
                 } catch (e: Throwable) { status = "נכשל: " + e.message; Errors.add(app, "topway link: " + e.message) }
             }
         }
@@ -136,6 +170,20 @@ object Phone {
         } finally { data.recycle(); reply.recycle() }
     }
 
+    /** Asks where the sound comes from; the answer, and every change after it, comes through onExtendedInterface. */
+    private fun askSource() {
+        val b = remote ?: return
+        val n = Rules.xtExtended(codes, version) ?: return
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            data.writeInterfaceToken(SERVICE)
+            data.writeInt(1)
+            Bundle().apply { putString("project", "system"); putString("action", "source_request") }.writeToParcel(data, 0)
+            if (b.transact(n, data, reply, 0)) reply.readException()
+        } catch (e: Exception) { Errors.add(app, "topway source: " + e.message) } finally { data.recycle(); reply.recycle() }
+    }
+
     private val callback = object : Binder() {
         init { attachInterface(null, CALLBACK) }
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
@@ -155,6 +203,13 @@ object Phone {
                         Errors.seen(app, "reverseSeen", "$v")
                         reverseAt = if (v != 0) System.currentTimeMillis() else 0L
                         main.post { OverlayService.sync() }
+                    }
+                    "onExtendedInterface" -> {
+                        val b = if (data.readInt() != 0) Bundle.CREATOR.createFromParcel(data) else null
+                        when (b?.getString("action")) {
+                            "Source_recieve" -> source = b.getInt("SourceValue", -1)
+                            "com.tw.bt.av.play" -> { val on = b.getBoolean("playState"); main.post { MusicSources.phonePlays(on) } }
+                        }
                     }
                     "onBtCallStatus" -> {
                         val st = data.readInt()
@@ -179,7 +234,7 @@ object Phone {
     }
 
     /** True when Topway's Bluetooth can be told what to do right now. */
-    fun ready(): Boolean = remote != null && connected == true
+    fun ready(): Boolean = remote != null && linked() == true
 
     /** Dials through the phone. False: not possible here, use another way. */
     fun dial(number: String): Boolean {
@@ -191,6 +246,11 @@ object Phone {
 
     /** Next, previous, or play/pause (one button in the service) for the phone's music. */
     fun music(cmd: String, playing: Boolean): Boolean {
+        // the unit plays something else now: give the sound to the phone first. That alone makes it play, so no play button after it
+        if (cmd != "next" && cmd != "prev" && cmd != "pause" && !playing && source >= 0 && source != 8 && linked() == true && MusicSources.hasTopwayBt()) {
+            app.sendBroadcast(Intent("net.easyconn.a2dp.acquire").setPackage(MusicSources.TW_BT))
+            return true
+        }
         if (!ready()) return false
         val name = when (cmd) {
             "next" -> "btNext"
@@ -212,6 +272,10 @@ object Phone {
     private val hfp = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             try {
+                if (i.action == HFP_STATE) {
+                    when (i.getIntExtra("android.bluetooth.profile.extra.STATE", -1)) { 2 -> onConnected(true); 0 -> { upAt = 0L; onConnected(false) } }
+                    return
+                }
                 @Suppress("DEPRECATION") val call = i.getParcelableExtra<Parcelable>("android.bluetooth.headsetclient.extra.CALL") ?: return
                 val st = call.javaClass.getMethod("getState").invoke(call) as Int
                 val number = call.javaClass.getMethod("getNumber").invoke(call) as? String ?: ""

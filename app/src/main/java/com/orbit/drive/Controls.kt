@@ -124,7 +124,7 @@ object Controls {
     }
 
     fun media(ctx: Context, cmd: String, arg: String) {
-        val c = MusicSources.controller
+        val c = MusicSources.direct()
         when (cmd) {
             "play", "pause", "next", "prev", "toggle" -> {
                 if (c != null) {
@@ -140,6 +140,13 @@ object Controls {
                     // Topway's own Bluetooth player takes no media keys: its command service does it
                     MusicSources.mark("topway")
                     if (cmd != "next" && cmd != "prev") MusicSources.assumePlaying(if (cmd == "toggle") !MusicSources.plainIsPlaying() else cmd == "play")
+                } else if (MusicSources.hasTopwayBt() && (MusicSources.fromPhone() || MusicSources.namelessFromPhone())) {
+                    // the command service is not there: the same order as the wheel buttons, which the unit hands to whatever plays
+                    val on = MusicSources.plainIsPlaying()
+                    if ((cmd == "play" && on) || (cmd == "pause" && !on)) return
+                    MusicSources.mark("topway")
+                    ctx.sendBroadcast(Intent("com.unisound.unicar.broadcast.action").putExtra("type", if (cmd == "next" || cmd == "prev") cmd else "pp"))
+                    if (cmd != "next" && cmd != "prev") MusicSources.assumePlaying(!on)
                 } else {
                     // nothing to control directly (Bluetooth or maker player): send the media keys, as the wheel buttons do
                     MusicSources.mark("keys")

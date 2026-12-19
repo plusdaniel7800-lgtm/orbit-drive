@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
         ui.postDelayed(wxTick, 10 * 60_000L)
         VolumeWatcher.start(this)
         OverlayService.watch(this)
+        OverlayService.prepare(this)
         Web.setup(this, web, Bridge(this), false) { onReady() }
         Hub.loadMain(web)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -218,7 +219,7 @@ class MainActivity : ComponentActivity() {
                 .put("btOn", btOn())
                 .put("btName", MusicSources.phoneName())
                 .put("import", true)
-                .put("btLink", Phone.connected ?: JSONObject.NULL)
+                .put("btLink", Phone.linked() ?: JSONObject.NULL)
                 .put("version", BuildConfig.VERSION_CODE)
                 .put("web", maxOf(Prefs.get(this).getInt("webVersion", 0), Web.bundledVersion(this)))
             Hub.jsMain("window.setHostState&&setHostState($state)")
@@ -267,6 +268,12 @@ class MainActivity : ComponentActivity() {
                 p.edit().putInt("askOverlayN", p.getInt("askOverlayN", 0) + 1).putLong("askOverlayAt", System.currentTimeMillis()).apply()
                 Hub.toast("אשר ל־Orbit Drive להופיע מעל אפליקציות, בשביל הפס התחתון מעל Waze")
                 ui.postDelayed({ if (Hub.mainVisible) Launcher.settings(this, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }, 2200)
+            }
+            // the home screen of the unit: with it, the car starts straight into Orbit and the Home button leads here
+            !Startup.isHome(this) && p.getInt("askHomeN", 0) < 3 && Rules.mayAskAgain(System.currentTimeMillis(), p.getLong("askHomeAt", 0L)) -> {
+                p.edit().putInt("askHomeN", p.getInt("askHomeN", 0) + 1).putLong("askHomeAt", System.currentTimeMillis()).apply()
+                Hub.toast("בחר את Orbit Drive כמסך הבית, כדי שהרכב ייפתח ישר לכאן")
+                ui.postDelayed({ if (Hub.mainVisible) Startup.askHome(this) }, 2200)
             }
             // asked again on later starts while it is missing: at most once an hour and 3 times in all (the unit check keeps a button for it)
             !MediaListener.enabled(this) && p.getInt("askListenerN", 0) < 3 && Rules.mayAskAgain(System.currentTimeMillis(), p.getLong("askListenerAt", 0L)) -> {

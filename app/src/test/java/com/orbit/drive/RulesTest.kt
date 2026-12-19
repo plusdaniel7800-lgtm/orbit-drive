@@ -275,4 +275,50 @@ class RulesTest {
             s("com.android.getelementattrrsp") + s("hello music info") + s("com.facebook.music.info")
         assertEquals(setOf("com.tw.btmusic.info", "com.tw.bt.service.action.current.track.changed.x", "com.android.getelementattrrsp"), Rules.musicActions(dex))
     }
+
+    @Test
+    fun newDriveAfterBootOrSleep() {
+        assertTrue(Rules.newDrive(8, 7, 0L, 0L))                       // a real boot
+        assertTrue(Rules.newDrive(7, 7, 900_000L, 100_000L))           // slept while the car was parked
+        assertTrue(Rules.newDrive(-1, -1, 0L, 900_000L))               // booted, on a unit that does not count boots
+        assertFalse(Rules.newDrive(7, 7, 100_000L, 100_000L))          // still the same drive
+        assertFalse(Rules.newDrive(7, 7, 130_000L, 100_000L))          // a short stop
+        assertFalse(Rules.newDrive(7, 7, 99_999L, 100_000L))           // the two clocks are read a moment apart
+    }
+
+    @Test
+    fun extendedActionNumber() {
+        assertEquals(67, Rules.xtExtended(emptyMap(), "2022.02.17"))
+        assertEquals(70, Rules.xtExtended(mapOf("extendedInterface" to 70), "2022.02.17"))
+        assertEquals(null, Rules.xtExtended(emptyMap(), "2025.01.01"))
+    }
+
+    @Test
+    fun songFromTheBluetoothApp() {
+        assertEquals("", Rules.cleanSong("Not Provided"))
+        assertEquals("", Rules.cleanSong(null))
+        assertEquals("שיר", Rules.cleanSong(" שיר "))
+        val s = SongWatch()
+        assertFalse(s.fresh(1000L))
+        s.answer("A", "x", 5000, 200_000, 10_000L)
+        assertTrue(s.fresh(11_000L)); assertFalse(s.playing(11_000L))  // one answer says nothing yet: it may be the last song of yesterday
+        s.answer("A", "x", 7000, 200_000, 12_000L)
+        assertTrue(s.playing(12_500L)); assertTrue(s.moves)
+        s.answer("A", "x", 7000, 200_000, 14_000L)
+        s.answer("A", "x", 7000, 200_000, 16_000L)
+        assertFalse(s.playing(16_100L))                                // the position stands still: paused
+        s.answer("B", "", 0, 100_000, 18_000L)
+        assertTrue(s.playing(18_100L)); assertEquals("B", s.title)
+        s.answer("", "", 0, 0, 19_000L)
+        assertEquals("B", s.title)                                     // an empty answer between songs is ignored
+        s.assume(false, 20_000L)
+        s.answer("B", "", 2500, 100_000, 21_000L)
+        assertFalse(s.playing(21_100L))                                // a late position right after "pause" does not flip it back
+        assertFalse(s.playing(24_000L))
+        s.assume(true, 30_000L)
+        assertTrue(s.playing(31_000L))
+        assertFalse(s.playing(40_000L))                                // it never really started
+        s.clear()
+        assertFalse(s.fresh(41_000L)); assertEquals("", s.title)
+    }
 }

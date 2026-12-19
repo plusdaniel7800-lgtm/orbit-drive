@@ -26,7 +26,7 @@ object Launcher {
         "cam" to listOf("avm", "reverse", "backcar", "camera"),
         "files" to listOf("filemanager", "explorer", "file"),
         "radio" to listOf("radio", "fm"),
-        "btmusic" to listOf("btmusic", "bluetooth music", "a2dp"),
+        "btmusic" to listOf("btmusic", "bluetooth music", "a2dp", "com.tw.bt"),
         "btphone" to listOf("btphone", "bluetooth", "dialer", "phone", ".bt"),
         "music" to listOf("music"),
         "swc" to listOf("steer", "swc", "wheel", "carsetting", "canbus"),
@@ -36,6 +36,7 @@ object Launcher {
     )
 
     fun start(ctx: Context, intent: Intent): Boolean = try {
+        Startup.userLeft()
         ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     } catch (e: Exception) {
@@ -100,6 +101,7 @@ object Launcher {
             // the speech voices screen (to install Google's female English voices); the main settings when the unit hides it
             "tts" -> if (!settings(ctx, Intent("com.android.settings.TTS_SETTINGS"))) settings(ctx, Intent(Settings.ACTION_SETTINGS))
             "write-settings" -> settings(ctx, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + ctx.packageName)))
+            "home-app" -> Startup.askHome(ctx)
             "notif" -> settings(ctx, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             "test-bar" -> {
                 if (!Settings.canDrawOverlays(ctx)) Hub.toast("צריך אישור להופיע מעל אפליקציות")
