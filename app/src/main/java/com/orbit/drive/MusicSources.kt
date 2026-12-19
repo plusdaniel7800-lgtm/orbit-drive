@@ -33,6 +33,7 @@ import java.net.URLEncoder
  *  2. Android's own Bluetooth music service (A2DP sink / AVRCP) — works without notification access
  *  3. song broadcasts of the unit's maker and Chinese Bluetooth stacks (Topway com.tw.*, GOC, Dofun, Microntek…) — no access needed
  *  4. the text of a Bluetooth player's notification — from MediaListener
+ *  0. (first) the question Topway's own Bluetooth app answers: "which song?" — asked every 2 seconds, no access needed
  *  5. nothing names the song but sound is playing: "music from the phone" with the media keys
  * Sources 1–2 give a controller (play/pause/next work through it); 3–4 only give the name, and the keys go as media keys.
  * Every source fails on its own: an error is written down and the others carry on.
@@ -48,13 +49,14 @@ object MusicSources {
     private var ctrlSrc = ""
 
     /** Plain sources, in priority order: a maker broadcast carries the artist, a notification often does not. */
-    private val PLAIN = listOf("broadcast", "notification")
+    private val PLAIN = listOf("ask", "broadcast", "notification")
     private val plain = HashMap<String, Track>()
     private var plainPlaying = true
     private var plainShown: Track? = null
 
     // ---------- the unit check: what each source has done on this unit ----------
     private val LABELS = linkedMapOf(
+        "ask" to "מוזיקה · שאלה לבלוטות' של המכשיר",
         "session" to "מוזיקה · סשן מדיה (CarPlay, Spotify)",
         "bt-service" to "מוזיקה · בלוטות' של אנדרואיד",
         "broadcast" to "מוזיקה · שידורי היצרן (Topway, GOC)",
@@ -103,6 +105,9 @@ object MusicSources {
         val p = Prefs.get(app)
         if (p.getInt("seenFor", 0) != BuildConfig.VERSION_CODE)
             p.edit().putInt("seenFor", BuildConfig.VERSION_CODE).remove("mediaSeen").remove("notifSeen").remove("phoneSeen").remove("btSeen").remove("zlinkSeen").remove("reverseSeen").apply()
+        try {
+            ContextCompat.registerReceiver(app, askReceiver, IntentFilter(ASK_ANSWER), ContextCompat.RECEIVER_EXPORTED)
+        } catch (e: Exception) { Errors.add(app, "song answers: " + e.message) }
         Phone.start(app)
         Zlink.start(app)
         learn()
@@ -125,8 +130,10 @@ object MusicSources {
     }
 
     /** The list of active players changed (or MediaListener connected). */
-    fun sessions(list: List<MediaController>?) {
+    fun sessions(all: List<MediaController>?) {
         if (!started) return
+        // Topway's Bluetooth app leaves old sessions behind with yesterday's song; once it answers questions, only the answers count
+        val list = if (song.at > 0) all?.filter { it.packageName != TW_BT } else all
         list?.forEach { Errors.seen(app, "mediaSeen", "session:" + it.packageName) }
         val c = list?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list?.firstOrNull()
         if (c == null) {
@@ -143,6 +150,7 @@ object MusicSources {
     fun sessionToken(token: MediaSession.Token, pkg: String) {
         if (!started) return
         Errors.seen(app, "mediaSeen", "session:$pkg")
+        if (pkg == TW_BT && song.at > 0) return
         val c = try { MediaController(app, token) } catch (e: Exception) { return }
         if (controller == null || c.playbackState?.state == PlaybackState.STATE_PLAYING) follow(c, "session")
     }
@@ -150,6 +158,8 @@ object MusicSources {
     /** A followed player that has a song right now (a CarPlay box often keeps a stopped player around after the phone left). */
     private fun controllerHasSong(): Boolean {
         val c = controller ?: return false
+        // another player only paused while the phone is playing: the phone's song is the one to show
+        if (c.playbackState?.state != PlaybackState.STATE_PLAYING && song.playing(SystemClock.elapsedRealtime())) return false
         return Rules.keepSong(c.playbackState?.state ?: 0, c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "")
     }
 
@@ -182,7 +192,7 @@ object MusicSources {
 
     private fun connectBt(idx: Int = 0) {
         // CarPlay has the phone, or is on its way: leave the Bluetooth alone
-        if (idx >= btNames.size || controllerHasSong() || Zlink.busy()) return
+        if (idx >= btNames.size || song.at > 0 || controllerHasSong() || Zlink.busy()) return
         if (idx == 0) {
             if (btTries >= 3) return
             btTries++
@@ -204,6 +214,61 @@ object MusicSources {
             bt = b
             b.connect()
         } catch (e: Exception) { connectBt(idx + 1) }
+    }
+
+    // ---------- 0. the question Topway's Bluetooth app answers ----------
+
+    const val TW_BT = "com.tw.bt"
+    private const val ASK = "com.unisound.intent.action.GET_ID3_INFO"
+    private const val ASK_ANSWER = "com.unisound.intent.action.SEND_ID3_INFO"
+    private val song = SongWatch()
+    private var topwayBt: Boolean? = null
+    private var sentAt = 0L
+
+    fun hasTopwayBt(): Boolean = topwayBt ?: (try { app.packageManager.getPackageInfo(TW_BT, 0); true } catch (e: Exception) { false }).also { topwayBt = it }
+
+    /** The phone's song is moving right now: it is certainly connected. */
+    fun songMoves(): Boolean = song.moves && song.playing(SystemClock.elapsedRealtime())
+
+    /** For the unit check: what the Bluetooth app answered. */
+    fun askReport(): String = if (!hasTopwayBt()) "אין במכשיר הזה" else if (song.at == 0L) "נשאלה, עוד לא ענתה" else "ענתה: ${song.title} · ${song.artist} · ${song.posMs / 1000} מתוך ${song.durMs / 1000} שניות"
+
+    private val askReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            try {
+                val t = Rules.cleanSong(i.getStringExtra("musicTitle"))
+                if (t.isEmpty()) return
+                if (controller?.packageName == TW_BT) follow(null, "")
+                song.answer(t, Rules.cleanSong(i.getStringExtra("musicArtist")), i.getIntExtra("musicProgress", 0), i.getIntExtra("musicDuration", 0), SystemClock.elapsedRealtime())
+                mark("ask")
+                songTick()
+            } catch (e: Exception) { Errors.add(app, "song answer: " + e.message) }
+        }
+    }
+
+    /** Shows the phone's song: at once when it or play/pause changes, and every 10 seconds to keep the time right. */
+    private fun songTick() {
+        val now = SystemClock.elapsedRealtime()
+        if (!song.fresh(now)) return
+        // the app remembers the last song also with no phone around
+        val playing = if (song.moves) song.playing(now) else heard()
+        val link = Phone.linked()
+        if (link == false || (link == null && !playing && plainShown?.src != "ask")) { if (plain.remove("ask") != null && !controllerHasSong()) showPlainOrClear(); return }
+        val t = Track(song.title, song.artist, "bt", "ask")
+        val changed = plain["ask"] != t || (plainShown?.src == "ask" && plainPlaying != playing)
+        plain["ask"] = t
+        if (controllerHasSong() || (!changed && plainShown == t && now - sentAt < 10_000)) return
+        plainPlaying = playing
+        sentAt = now
+        showPlainOrClear()
+    }
+
+    /** The unit itself says the phone started or paused its music. */
+    fun phonePlays(on: Boolean) {
+        phonePlaying = on
+        song.assume(on, SystemClock.elapsedRealtime())
+        mark("bt-state")
+        songTick()
     }
 
     // ---------- 3. maker and Chinese Bluetooth broadcasts ----------
@@ -271,6 +336,7 @@ object MusicSources {
                 if (i.action == A2DP_STATE) {
                     phonePlaying = when (i.getIntExtra("android.bluetooth.profile.extra.STATE", -1)) { 10 -> true; 11 -> false; else -> return }
                     mark("bt-state")
+                    song.assume(phonePlaying == true, SystemClock.elapsedRealtime())
                     if (plainShown != null && !controllerHasSong()) { plainPlaying = phonePlaying == true; showPlainOrClear() }
                     return
                 }
@@ -290,17 +356,22 @@ object MusicSources {
     private var phonePlaying: Boolean? = null
 
     /** Whether something is playing now, as far as the plain sources know. */
-    fun plainIsPlaying(): Boolean = phonePlaying ?: (app.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive
+    fun plainIsPlaying(): Boolean = if (plainShown?.src == "ask") plainPlaying else heard()
+    private fun heard(): Boolean = phonePlaying ?: (app.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive
 
     /** The music on now comes from the phone over plain Bluetooth (not CarPlay, not the USB player). */
-    fun fromPhone(): Boolean = phonePlaying == true || plainShown?.let { it.src == "broadcast" && it.app != "com.tw.music.info" } == true
+    fun fromPhone(): Boolean = phonePlaying == true || plainShown?.let { (it.src == "broadcast" || it.src == "ask") && it.app != "com.tw.music.info" } == true
 
     /** Music with no name, while the unit says the phone is connected and it is not CarPlay: the phone's own Bluetooth music. */
-    fun namelessFromPhone(): Boolean = plainShown == null && Phone.connected == true && !Zlink.busy()
+    fun namelessFromPhone(): Boolean = plainShown == null && Phone.linked() == true && !Zlink.busy()
+
+    /** The player that takes orders directly: one with a song. Topway's Bluetooth app shows itself as a player but ignores them. */
+    fun direct(): MediaController? = controller?.takeIf { it.packageName != TW_BT && controllerHasSong() }
 
     /** A button was pressed: show the result at once; the unit's own event corrects it if needed. */
     fun assumePlaying(on: Boolean) {
         phonePlaying = on
+        song.assume(on, SystemClock.elapsedRealtime())
         if (plainShown != null && !controllerHasSong()) { plainPlaying = on; showPlainOrClear() }
     }
 
@@ -309,6 +380,7 @@ object MusicSources {
         btTries = 0
         if (on) { connectBt(); return }
         phonePlaying = null
+        song.clear()
         plain.clear()
         if (ctrlSrc == "bt-service") follow(null, "") else if (!controllerHasSong()) showPlainOrClear()
     }
@@ -351,6 +423,7 @@ object MusicSources {
         }
         plainShown = t
         val o = JSONObject().put("title", t.title).put("artist", t.artist).put("playing", plainPlaying).put("app", t.app)
+        if (t.src == "ask" && song.durMs > 0) o.put("dur", song.durMs / 1000.0).put("pos", song.posMs.coerceAtMost(song.durMs) / 1000.0)
         val key = "${t.app}|${t.title}|${t.artist}"
         if (key != artKey) {
             artKey = key
@@ -387,7 +460,7 @@ object MusicSources {
         val title = m?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""
         val artist = m?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""
         // stopped, or the song name is gone: the phone left. Hand over to the plain sources, or clear.
-        if (!Rules.keepSong(st?.state ?: 0, title)) {
+        if (!controllerHasSong()) {
             showPlainOrClear()
             return
         }
@@ -450,6 +523,8 @@ object MusicSources {
                 connected.remove(d.address)
                 // the phone left: whatever came over Bluetooth is no longer playing. CarPlay sessions clear themselves (keepSong).
                 plain.clear()
+                plainShown = null
+                song.clear()
                 if (ctrlSrc == "bt-service") follow(null, "")
                 else if (!controllerHasSong()) clearNow()
                 try { bt?.disconnect() } catch (e: Exception) {}
@@ -474,7 +549,9 @@ object MusicSources {
                 wasActive = active
                 // a name from a plain source, and then 10 s of silence: the song is over
                 // (while the phone is still connected the name stays, paused, so play can be pressed again)
-                if (plainShown != null && !controllerHasSong() && Phone.connected == true && quietSince > 0) {
+                if (hasTopwayBt()) app.sendBroadcast(Intent(ASK).setPackage(TW_BT))
+                if (plainShown?.src == "ask" && song.fresh(SystemClock.elapsedRealtime())) songTick()
+                else if (plainShown != null && !controllerHasSong() && Phone.connected == true && quietSince > 0) {
                     if (plainPlaying && phonePlaying != true && System.currentTimeMillis() - quietSince > 4000) { plainPlaying = false; showPlainOrClear() }
                 } else if (plainShown != null && !controllerHasSong() && quietSince > 0 && System.currentTimeMillis() - quietSince > 10000) {
                     plain.clear()

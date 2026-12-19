@@ -18,6 +18,12 @@ object Diag {
         }
 
         // ---- first: what is still open on this unit ----
+        val home = Startup.homeApp(ctx)
+        add("מסך הבית של המכשיר", home == ctx.packageName, if (home == ctx.packageName) "Orbit Drive" else "עכשיו: ${home.ifEmpty { "לא נבחר" }}. בחר את Orbit Drive", if (home == ctx.packageName) "" else "home-app")
+        val startLog = Prefs.get(ctx).getString("startLog", "") ?: ""
+        add("פתיחה לבד בהתנעה", startLog.endsWith("נפתחה"), startLog.ifEmpty { "עוד לא היתה התנעה מאז העדכון" })
+        add("שם השיר מהבלוטות' של המכשיר", MusicSources.askReport().startsWith("ענתה"), MusicSources.askReport())
+        add("מקור הצליל עכשיו", Phone.source >= 0, when (Phone.source) { -1 -> "המכשיר לא דיווח"; 0 -> "אפליקציה או CarPlay"; 1 -> "רדיו"; 3 -> "מוזיקה מ-USB"; 8 -> "בלוטות' מהטלפון"; 9 -> "וידאו"; else -> "${Phone.source}" })
         val btOk = android.os.Build.VERSION.SDK_INT < 31 || CarData.has(ctx, Manifest.permission.BLUETOOTH_CONNECT)
         add("הרשאת בלוטות'", btOk, (if (btOk) "יש" else "חסרה! בלעדיה אין שמות שירים: אשר ״מכשירים בקרבת מקום״") + " · אנדרואיד ${android.os.Build.VERSION.RELEASE}", if (btOk) "" else "app-settings")
         add("בלוטות' של אנדרואיד", Phone.connectedNames(ctx).isNotEmpty(), Phone.androidBt(ctx) + Errors.seenList(ctx, "btSeen").let { if (it.isEmpty()) "" else " · " + it.joinToString(", ") })
@@ -44,7 +50,7 @@ object Diag {
         val rec = JSONArray(CarData.recents(ctx)).length()
         add("שיחות אחרונות", rec > 0, "$rec שיחות" + (if (!hasLog) " · אין הרשאה ליומן" else "") + " · ש-Orbit שמע בעצמו: ${Phone.log().length()}")
         add("שירות הטלפון של Topway", Phone.status.startsWith("מחובר"), Phone.status)
-        add("חיבור הטלפון לפי המכשיר", Phone.connected == true, when (Phone.connected) { true -> "מחובר"; false -> "לא מחובר. CarPlay אלחוטי מנתק לפעמים את הבלוטות' הרגיל"; null -> "המכשיר לא דיווח" })
+        add("חיבור הטלפון לפי המכשיר", Phone.linked() == true, when (Phone.linked()) { true -> "מחובר"; false -> "לא מחובר. CarPlay אלחוטי מנתק לפעמים את הבלוטות' הרגיל"; null -> "המכשיר לא דיווח" })
         val pseen = Errors.seenList(ctx, "phoneSeen")
         if (pseen.isNotEmpty()) add("אירועי טלפון שנקלטו", true, pseen.joinToString(", "))
 

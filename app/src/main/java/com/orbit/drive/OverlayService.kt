@@ -42,6 +42,12 @@ class OverlayService : Service() {
             }
         }
 
+        /** Starts the bar's service hidden: it keeps Orbit alive, so it hears the car start. */
+        fun prepare(ctx: Context) {
+            if (inst != null || !Settings.canDrawOverlays(ctx)) return
+            try { ContextCompat.startForegroundService(ctx, Intent(ctx, OverlayService::class.java)) } catch (e: Exception) { Errors.add(ctx, "bar prepare: " + e.message) }
+        }
+
         fun hide() {
             wanted = false
             inst?.conceal()
@@ -80,6 +86,7 @@ class OverlayService : Service() {
         private val tick = object : Runnable {
             override fun run() {
                 sync()
+                watching?.let { Startup.check(it) }
                 ticker.postDelayed(this, 3000)
             }
         }
@@ -114,14 +121,17 @@ class OverlayService : Service() {
     }
 
     private var web: WebView? = null
+    /** The bar's window. The page inside always keeps its full size and is only cut off when the bar is small: when the page itself
+     *  was made narrow and wide again, Android zoomed it and the bar came back huge. */
+    private var frame: android.widget.FrameLayout? = null
     private var wm: WindowManager? = null
     private var lp: WindowManager.LayoutParams? = null
     private var mini = false
     private val bornAt = android.os.SystemClock.elapsedRealtime()
 
     /** The bar's window is gone although the service lives (not in its first seconds, while it is being put up). */
-    private fun lost(): Boolean = android.os.SystemClock.elapsedRealtime() - bornAt > 5000 && web?.isAttachedToWindow != true
-    private fun showing(): Boolean = !lost() && web?.visibility == View.VISIBLE
+    private fun lost(): Boolean = android.os.SystemClock.elapsedRealtime() - bornAt > 5000 && frame?.isAttachedToWindow != true
+    private fun showing(): Boolean = !lost() && frame?.visibility == View.VISIBLE
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -129,8 +139,9 @@ class OverlayService : Service() {
         super.onCreate()
         inst = this
         MusicSources.start(this)
-        watch(this)
         startForeground(7, notification())
+        Startup.start(this)
+        watch(this)
         val w = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         wm = w
         val box = box(false)
@@ -147,6 +158,10 @@ class OverlayService : Service() {
         lp = params
         val v = WebView(this)
         web = v
+        val f = android.widget.FrameLayout(this)
+        f.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        f.addView(v, android.widget.FrameLayout.LayoutParams(screenW(), pageH(), Gravity.TOP or Gravity.LEFT))
+        frame = f
         Web.setup(this, v, Bridge(this), true) {
             Hub.lastNow?.let { now -> v.evaluateJavascript("window.setNowPlaying&&setNowPlaying($now)", null) }
             v.evaluateJavascript("window.setSpeed&&setSpeed(${Hub.lastSpeed})", null)
@@ -155,7 +170,7 @@ class OverlayService : Service() {
         // the width Orbit's own window measured on this screen; the page would see whatever the unit reports
         v.loadUrl(Web.startUrl(this) + "?dock&w=${screenW()}&pct=${pct()}")
         try {
-            w.addView(v, params)
+            w.addView(f, params)
             Hub.overlay = v
         } catch (e: Exception) {
             Errors.add(this, "bar: " + e.message)
@@ -175,6 +190,8 @@ class OverlayService : Service() {
     private fun screenW(): Int = Rules.screenWidth(Prefs.get(this).getInt("screenW", 0), resources.displayMetrics.widthPixels)
     private fun pct(): Int = Prefs.get(this).getString("cfg_dockPct", null)?.toDoubleOrNull()?.toInt()?.coerceIn(60, 130) ?: 100
     private fun box(small: Boolean): IntArray = Rules.barBox(screenW(), pct(), small)
+    /** The page is as high as the small bar, the higher of the two sizes. */
+    private fun pageH(): Int = maxOf(box(false)[1], box(true)[1])
     private val topway by lazy { MusicSources.twUtilPresent() }
     /** Android itself keeps this bar above the unit's strip (seen after the first layout). */
     private var liftedByAndroid = false
@@ -183,7 +200,7 @@ class OverlayService : Service() {
 
     /** After the bar is on the screen: see where it landed. If Android already put it above the strip, do not raise it twice. */
     private val checkPlace = Runnable {
-        val v = web ?: return@Runnable
+        val v = frame ?: return@Runnable
         val p = lp ?: return@Runnable
         if (v.visibility != View.VISIBLE || v.height == 0) return@Runnable
         val at = IntArray(2)
@@ -198,8 +215,9 @@ class OverlayService : Service() {
 
     /** Puts the window in its place for the current size. */
     private fun place(small: Boolean) {
-        val v = web ?: return
+        val v = frame ?: return
         val p = lp ?: return
+        keepPageSize()
         val b = box(small)
         p.width = b[0]
         p.height = b[1]
@@ -209,6 +227,20 @@ class OverlayService : Service() {
         try { wm?.updateViewLayout(v, p) } catch (e: Exception) { Errors.add(this, "bar place: " + e.message) }
         v.removeCallbacks(checkPlace)
         v.postDelayed(checkPlace, 400)
+    }
+
+    /** Only a new screen width or bar size (settings) changes the page's own size; a new width loads it afresh, so no old zoom is left. */
+    private fun keepPageSize() {
+        val page = web ?: return
+        val l = page.layoutParams ?: return
+        val w = screenW()
+        val h = pageH()
+        if (l.width == w && l.height == h) return
+        val wider = l.width != w
+        l.width = w
+        l.height = h
+        page.layoutParams = l
+        if (wider) page.post { page.loadUrl(Web.startUrl(this) + "?dock&w=$w&pct=${pct()}") }
     }
 
     private fun refitNow() {
@@ -226,7 +258,7 @@ class OverlayService : Service() {
         }
         p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
         v.onResume()
-        v.visibility = View.VISIBLE
+        frame?.visibility = View.VISIBLE
         refitNow()
         Prefs.get(this).edit().putLong("barShownAt", System.currentTimeMillis()).apply()
     }
@@ -235,10 +267,11 @@ class OverlayService : Service() {
     fun conceal() {
         val v = web ?: return
         val p = lp ?: return
-        v.visibility = View.GONE
+        val f = frame ?: return
+        f.visibility = View.GONE
         v.onPause()
         p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        try { wm?.updateViewLayout(v, p) } catch (e: Exception) {}
+        try { wm?.updateViewLayout(f, p) } catch (e: Exception) {}
     }
 
     fun setMini(small: Boolean) {
@@ -253,8 +286,9 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        frame?.let { f -> try { wm?.removeView(f) } catch (e: Exception) {} }
+        frame = null
         web?.let { v ->
-            try { wm?.removeView(v) } catch (e: Exception) {}
             if (Hub.overlay === v) Hub.overlay = null
             v.destroy()
         }

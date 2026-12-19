@@ -44,6 +44,9 @@ class MediaListener : NotificationListenerService() {
         super.onListenerConnected()
         inst = this
         MusicSources.start(this)
+        // Android starts this by itself after a boot, also on units that do not tell Orbit about the boot
+        OverlayService.prepare(this)
+        Startup.check(this)
         val m = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
         msm = m
         val cn = ComponentName(this, MediaListener::class.java)
