@@ -87,6 +87,8 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk site/orbit-drive.apk
           # the recording app for Orbit 2 (built in its own private project), on its own page
           mkdir -p site/probe && cp web/probe/index.html web/probe/orbit-probe.apk site/probe/
+          # a preview of Orbit 2's new bottom bar (built in its own private project), on its own page
+          mkdir -p site/bar && cp web/bar/index.html web/bar/orbit2-bar.apk site/bar/
           SHA=$(sha256sum site/index.html | cut -d' ' -f1); SIZE=$(stat -c %s site/index.html)
           printf '{"web": %s, "apk": %s, "apkUrl": "%s/orbit-drive.apk", "sha256": "%s", "size": %s}\n' "${{ github.run_number }}" "$VERSION_CODE" "$UPDATE_URL" "$SHA" "$SIZE" > site/version.json
 
