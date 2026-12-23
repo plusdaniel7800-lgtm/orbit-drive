@@ -23,6 +23,8 @@ object Controls {
             "data" -> Launcher.settings(ctx, Intent(if (android.os.Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIRELESS_SETTINGS))
             "dnd" -> dnd(ctx, v == "true")
             "beep" -> touchSounds(ctx, v == "true")
+            "oneLook" -> Takeover.oneLook(ctx, v == "true")
+            "hideBars" -> Takeover.hideBars(ctx, v == "true")
         }
         Prefs.get(ctx).edit().putString("cfg_$key", v).apply()
         if (key == "dockPct" || key == "dockLift") OverlayService.refit()
