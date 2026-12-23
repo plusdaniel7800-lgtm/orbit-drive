@@ -321,4 +321,12 @@ class RulesTest {
         s.clear()
         assertFalse(s.fresh(41_000L)); assertEquals("", s.title)
     }
+
+    @Test fun returningHomeIsNotAnEndlessFight() {
+        assertEquals(true, Rules.mayReturn(emptyList(), 0))
+        assertEquals(true, Rules.mayReturn(listOf(0L, 5_000L), 9_000))
+        assertEquals(false, Rules.mayReturn(listOf(0L, 5_000L, 9_000L), 12_000))
+        assertEquals(true, Rules.mayReturn(listOf(0L, 5_000L, 9_000L), 9_000 + 601_000))
+        assertEquals(true, Rules.mayReturn(listOf(0L, 50_000L, 90_000L), 95_000))
+    }
 }
