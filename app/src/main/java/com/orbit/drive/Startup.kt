@@ -26,6 +26,8 @@ object Startup {
     private val ui = Handler(Looper.getMainLooper())
 
     private var offAt = 0L
+    private var offUp = 0L
+    private var aliveAt = 0L
     private var boot = -1
     private var arrivedAt = -1L
     private var why = ""
@@ -49,7 +51,7 @@ object Startup {
         override fun onReceive(c: Context, i: Intent) {
             val now = SystemClock.elapsedRealtime()
             when (i.action) {
-                Intent.ACTION_SCREEN_OFF -> offAt = now
+                Intent.ACTION_SCREEN_OFF -> { offAt = now; offUp = SystemClock.uptimeMillis(); aliveAt = 0L }
                 // a real stop, not a quick tap on the screen-off button
                 Intent.ACTION_SCREEN_ON -> if (offAt > 0 && now - offAt >= 60_000L) arrive("מסך נדלק")
                 else -> arrive("התנעה")
@@ -65,6 +67,12 @@ object Startup {
     fun check(ctx: Context) {
         start(ctx)
         val p = Prefs.get(app)
+        // for the unit check: how many seconds the unit keeps working after the screen went off
+        val up = SystemClock.uptimeMillis()
+        if (offUp > 0 && up - aliveAt >= 15_000L && !(app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive) {
+            aliveAt = up
+            p.edit().putLong("aliveAfterOff", (up - offUp) / 1000).apply()
+        }
         if (Rules.newDrive(boot, p.getInt("driveBoot", -2), slept(), p.getLong("driveSlept", 0L))) arrive("המכשיר התעורר")
     }
 

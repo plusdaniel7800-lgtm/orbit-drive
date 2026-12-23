@@ -20,6 +20,17 @@ object Diag {
         // ---- first: what is still open on this unit ----
         val home = Startup.homeApp(ctx)
         add("מסך הבית של המכשיר", home == ctx.packageName, if (home == ctx.packageName) "Orbit Drive" else "עכשיו: ${home.ifEmpty { "לא נבחר" }}. בחר את Orbit Drive", if (home == ctx.packageName) "" else "home-app")
+        val full = Takeover.done(ctx)
+        add("הרשאות מערכת", full, if (full) "הכול מאושר" else "חסר: " + Takeover.missing(ctx))
+        add("מסך היצרן נדחק הצידה", true, "${Takeover.returned} פעמים מאז ההדלקה")
+        add("המערכת של המכשיר", true, "אנדרואיד ${android.os.Build.VERSION.RELEASE}, SDK ${android.os.Build.VERSION.SDK_INT} · ${android.os.Build.DISPLAY}")
+        add("חתימת המערכת", true, Takeover.signature(ctx))
+        val motion = Takeover.motion(ctx)
+        add("חיישן תנועה", motion.isNotEmpty(), motion.ifEmpty { "אין" })
+        val hears = android.speech.SpeechRecognizer.isRecognitionAvailable(ctx)
+        add("שירות זיהוי דיבור", hears, if (hears) "יש (עברית עוד לא נבדקה)" else "אין")
+        val alive = Prefs.get(ctx).getLong("aliveAfterOff", 0L)
+        add("המכשיר ער אחרי כיבוי", alive > 0, if (alive == 0L) "עוד לא נמדד" else "לפחות $alive שניות בפעם האחרונה")
         val startLog = Prefs.get(ctx).getString("startLog", "") ?: ""
         add("פתיחה לבד בהתנעה", startLog.endsWith("נפתחה"), startLog.ifEmpty { "עוד לא היתה התנעה מאז העדכון" })
         add("שם השיר מהבלוטות' של המכשיר", MusicSources.askReport().startsWith("ענתה"), MusicSources.askReport())

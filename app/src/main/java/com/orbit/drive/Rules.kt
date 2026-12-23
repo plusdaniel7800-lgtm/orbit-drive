@@ -38,6 +38,10 @@ object Rules {
     /** A song or artist as the Bluetooth app says it; its filler words for "nothing" become empty. */
     fun cleanSong(s: String?): String = (s ?: "").trim().let { if (it.lowercase() in NO_NAME) "" else it }
 
+    /** Orbit takes the maker's home screen's place again, but not in an endless fight: after 3 times within a minute it rests for 10 minutes. */
+    fun mayReturn(times: List<Long>, nowMs: Long): Boolean =
+        times.size < 3 || times[times.size - 1] - times[times.size - 3] > 60_000L || nowMs - times.last() > 10 * 60_000L
+
     /** A missing approval (overlay, notification access) is asked for again, but not more than once an hour. */
     fun mayAskAgain(nowMs: Long, lastAskMs: Long): Boolean = nowMs - lastAskMs >= HOUR
 

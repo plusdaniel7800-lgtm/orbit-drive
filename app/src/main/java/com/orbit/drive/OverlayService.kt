@@ -141,6 +141,7 @@ class OverlayService : Service() {
         MusicSources.start(this)
         startForeground(7, notification())
         Startup.start(this)
+        Takeover.guard(this)
         watch(this)
         val w = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         wm = w

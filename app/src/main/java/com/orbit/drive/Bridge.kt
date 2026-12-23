@@ -19,6 +19,12 @@ class Bridge(ctx: Context) {
     @JavascriptInterface fun media(cmd: String, arg: String) { ui.post { Controls.media(app, cmd, arg) } }
     @JavascriptInterface fun update() { Updater.check(app, true) }
     @JavascriptInterface fun navTo(lat: String, lon: String) { ui.post { Launcher.navTo(app, lat, lon) } }
+    /** Waze's own saved "home" or "work". */
+    @JavascriptInterface fun navFav(which: String) { ui.post { Launcher.navFav(app, which) } }
+    /** The street of a place the car often goes to: window.placeName(key, name). Silent when the unit cannot tell. */
+    @JavascriptInterface fun placeName(lat: String, lon: String, key: String) { Thread { Launcher.placeName(app, lat, lon, key) }.start() }
+    /** The one-time step that gives Orbit its permissions. */
+    @JavascriptInterface fun takeover() { Takeover.run(app) }
     @JavascriptInterface fun lang(l: String) { Prefs.get(app).edit().putString("lang", l).apply() }
     @JavascriptInterface fun home(k: String) { ui.post { Launcher.home(app, k) } }
     @JavascriptInterface fun dockSize(mini: Boolean) { ui.post { OverlayService.resize(mini) } }

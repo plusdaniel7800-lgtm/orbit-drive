@@ -14,7 +14,7 @@ a.b{display:inline-block;margin:26px 0 30px;padding:20px 50px;border-radius:40px
 ol{list-style:none;padding:0;text-align:right;counter-reset:s}
 li{counter-increment:s;position:relative;margin:0 0 14px;padding:16px 64px 16px 18px;border-radius:18px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);font-size:18px;color:#d6d9df;line-height:1.6;overflow-wrap:anywhere}
 li::before{content:counter(s);position:absolute;right:16px;top:14px;width:34px;height:34px;border-radius:50%;background:#ff2a40;color:#fff;font-weight:700;display:grid;place-items:center}
-li b{color:#fff}li small{display:block;color:#9aa0aa;font-size:15px;margin-top:4px}
+h2{font-size:28px;font-weight:600;margin:44px 0 8px}h2+p{margin-bottom:22px!important}li b{color:#fff}li small{display:block;color:#9aa0aa;font-size:15px;margin-top:4px}
 .k{display:inline-block;padding:0 8px;border-radius:8px;background:rgba(255,255,255,.1);color:#fff;white-space:nowrap}
 @media (max-width:480px){h1{font-size:32px}a.b{padding:18px 34px;font-size:21px}li{font-size:16px;padding:14px 56px 14px 14px}li::before{right:12px}}
 </style>
@@ -26,10 +26,10 @@ li b{color:#fff}li small{display:block;color:#9aa0aa;font-size:15px;margin-top:4
   <p class="s">המערכת למסך של הרכב. שבעה צעדים, פעם אחת.</p>
   <a class="b" href="orbit-drive.apk" download>הורד והתקן</a>
   <ol>
-    <li><b>רק בפעם הראשונה עם הגרסה הזו:</b> הסר את Orbit Drive הישן.
-      <small>הגדרות › אפליקציות › Orbit Drive › הסר התקנה. מעכשיו כל עדכון יותקן מעל הקיים, בלי להסיר.</small></li>
-    <li><b>הורד והתקן:</b> לחץ על הכפתור למעלה, ואחרי ההורדה על הקובץ בהתראות או בתיקיית ההורדות.
+    <li><b>הורד והתקן מעל הקיים:</b> לחץ על הכפתור למעלה, ואחרי ההורדה על הקובץ בהתראות או בתיקיית ההורדות.
       <small>אם אנדרואיד שואל, אפשר התקנה ממקור זה ואשר <span class="k">התקן</span>.</small></li>
+    <li><b>רק אם כתוב ״האפליקציה לא הותקנה״:</b> מותקנת גרסה ישנה מאוד. הסר אותה פעם אחת והתקן שוב.
+      <small>הגדרות › אפליקציות › Orbit Drive › הסר התקנה. ההגדרות של Orbit יתחילו מחדש.</small></li>
     <li><b>מסך הבית:</b> לחץ על כפתור הבית, בחר <b>Orbit Drive</b> ואז <span class="k">תמיד</span>.</li>
     <li><b>הרשאות:</b> אשר את מה שהאפליקציה מבקשת: מיקום, אנשי קשר, שיחות, קבצים, ו<span class="k">הופעה מעל אפליקציות</span> (בשביל הפס התחתון מעל Waze ו-CarPlay).</li>
     <li><b>גישה להתראות:</b> אשר את Orbit Drive, כדי לראות איזה שיר מתנגן ולשלוט בו.
@@ -38,6 +38,20 @@ li b{color:#fff}li small{display:block;color:#9aa0aa;font-size:15px;margin-top:4
       <small>אפשר גם לייבא קובץ אנשי קשר (vcf) ממסך הטלפון ב-Orbit Drive.</small></li>
     <li><b>בדיקה:</b> ב-Orbit Drive: הגדרות › מערכת › <span class="k">בדיקת המכשיר</span>.
       <small>כל שורה עם ✗ מראה מה חסר, ולרובן יש כפתור <span class="k">לתקן</span> שפותח את המסך הנכון.</small></li>
+  </ol>
+  <h2>Orbit כמערכת של המכשיר</h2>
+  <p class="s">לא חובה. פעם אחת, מתוך המכשיר ובלי מחשב. אחרי זה מסך הבית של היצרן לא קופץ, והרקע בין אפליקציות שחור. עושים את זה כשהרכב עומד, עדיף בבית.</p>
+  <ol>
+    <li><b>תפריט המהנדס:</b> בהגדרות המכשיר, הגדרות יצרן, הקש <span class="k" dir="ltr">123456</span> ובחר <b>Engineer Mode</b>.
+      <small>השמות והקודים משתנים קצת בין מכשירים. אם משהו לא נראה כמו כאן, עצור ושלח צילום של המסך. אל תיגע בשום דבר אחר בתפריט הזה.</small></li>
+    <li><b>פתיחת החיבור:</b> Debug &amp; Log › <b>ADB shell</b>. כתוב <span class="k" dir="ltr">setprop service.adb.tcp.port 5555</span> ולחץ <span class="k">Start</span>.</li>
+    <li><b>ניפוי באגים:</b> הגדרות › אפשרויות מפתח › הפעל <span class="k">ניפוי באגים ב־USB</span>. אם הוא כבר דולק, כבה והדלק שוב.
+      <small>אם המכשיר מבקש קוד: <span class="k" dir="ltr">john@tw-desktop</span></small></li>
+    <li><b>ב־Orbit Drive:</b> הגדרות › מערכת › Orbit כמערכת של המכשיר › <span class="k">חיבור</span>. כשמופיעה השאלה על ניפוי באגים, אשר.</li>
+    <li><b>סיום:</b> כשכתוב <b>הכול מאושר</b>, החיבור נסגר לבד.
+      <small>אם זה לא הצליח, כבה את ניפוי הבאגים בעצמך: כשהוא פתוח, גם מכשיר אחר באותה רשת Wi‑Fi יכול לבקש להתחבר.</small></li>
+    <li><b>חזרה למצב הקודם:</b> כבה את <b>מראה אחיד</b> באותו מסך, ובחר את מסך הבית של היצרן בהגדרות המכשיר.
+      <small>שום דבר של היצרן לא נמחק ולא נכבה.</small></li>
   </ol>
 </div>
 </body>

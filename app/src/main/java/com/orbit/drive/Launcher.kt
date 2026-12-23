@@ -67,6 +67,7 @@ object Launcher {
     fun launchPkg(ctx: Context, pkg: String?, withBar: Boolean = true): Boolean {
         if (pkg == null || pkg == ctx.packageName) return false
         val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        Takeover.userOpened(pkg)
         val ok = start(ctx, i)
         if (ok && Rules.isCarplay(pkg)) Zlink.hint(ctx)
         if (ok) {
@@ -130,6 +131,24 @@ object Launcher {
             Hub.ownSettingsOpen = false
             OverlayService.show(ctx)
         } else Hub.toast("לא נמצאה אפליקציית ניווט")
+    }
+
+    fun navFav(ctx: Context, which: String) {
+        val fav = if (which == "work") "work" else "home"
+        if (start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?favorite=$fav&navigate=yes")).setPackage("com.waze"))) {
+            Hub.ownSettingsOpen = false
+            OverlayService.show(ctx)
+        } else Hub.toast("Waze לא נמצא במכשיר")
+    }
+
+    @Suppress("DEPRECATION")
+    fun placeName(ctx: Context, lat: String, lon: String, key: String) {
+        try {
+            if (!android.location.Geocoder.isPresent()) return
+            val a = android.location.Geocoder(ctx, java.util.Locale("he", "IL")).getFromLocation(lat.toDouble(), lon.toDouble(), 1)?.firstOrNull() ?: return
+            val street = listOfNotNull(a.thoroughfare, a.subThoroughfare).joinToString(" ").ifEmpty { a.locality ?: return }
+            Hub.jsMain("window.placeName&&placeName(${org.json.JSONObject.quote(key)},${org.json.JSONObject.quote(street)})")
+        } catch (e: Exception) { /* no internet or no service: the card says it without a street */ }
     }
 
     /** Direct tuning depends on the unit's firmware; until the unit check finds a way in, open its own radio. */

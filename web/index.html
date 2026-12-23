@@ -286,6 +286,8 @@ canvas{display:block}
 #ccx{position:absolute;left:50%;bottom:14px;width:140px;height:28px;margin-left:-70px;display:grid;place-items:center}#ccx:before{content:'';width:64px;height:5px;border-radius:3px;background:rgba(255,255,255,.35)}
 /* trip summary card */
 #trip{position:absolute;left:50%;bottom:22px;z-index:58;transform:translate(-50%,140%);display:flex;align-items:center;gap:22px;padding:14px 26px;border-radius:30px;background:rgba(14,16,22,.92);border:1px solid rgba(var(--c),.5);box-shadow:0 0 30px rgba(var(--c),.3);transition:transform .6s cubic-bezier(.3,1.3,.5,1);direction:rtl}#trip.on{transform:translate(-50%,0)}
+#dest{position:absolute;left:50%;bottom:22px;z-index:59;width:760px;box-sizing:border-box;transform:translate(-50%,150%);visibility:hidden;display:flex;align-items:center;gap:14px;padding:14px;border-radius:34px;background:#0e1016;border:1px solid rgba(var(--c),.5);box-shadow:0 0 34px rgba(var(--c),.3);transition:transform .6s cubic-bezier(.3,1.2,.5,1),visibility 0s .6s;direction:rtl}#dest.on{transform:translate(-50%,0);visibility:visible;transition:transform .6s cubic-bezier(.3,1.2,.5,1)}#ui.en #dest{direction:ltr}
+#dest button{height:84px;border:0;border-radius:24px;color:#fff;font:inherit;cursor:pointer;background:rgba(255,255,255,.09)}#dest .go{flex:1;min-width:0;display:flex;align-items:center;gap:18px;padding:0 22px;text-align:start;background:rgba(var(--c),.3)}#dest .go svg{flex:none;width:38px;height:38px}#dest .go div{min-width:0}#dest .go b,#dest .go span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#dest .go b{font-size:28px;font-weight:600}#dest .go span{margin-top:3px;font-size:16px;color:#c3c8d0}#dest .alt{flex:none;max-width:190px;padding:0 24px;font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#dest .x{flex:none;width:84px;font-size:28px;color:#c3c8d0}#dest button:active{filter:brightness(1.4)}
 #trip b{font-size:16px}#trip div{text-align:center}#trip div i{display:block;font-style:normal;font-size:24px;font-weight:300}#trip div span{font-size:12px;color:#8d939d}
 
 /* ---------- volume indicator ---------- */
@@ -385,7 +387,7 @@ canvas{display:block}
   <div class="sys"><div id="sysl"><button class="txt" id="lg"></button><button class="txt" id="re">הפעלה מחדש</button><button class="txt" id="drv" aria-pressed="false">מצב נסיעה</button></div><div class="dots" id="dots"></div></div>
   <div id="pick" role="dialog"><h3><i></i><span id="pkt"></span></h3><label id="pkh"></label><div class="sl" id="hue"><b></b></div><label id="pks"></label><div class="sl" id="sat"><b></b></div><div class="row"><button id="pkok"></button></div></div>
   <div id="night"></div>
-  <div id="app"><div class="hero" id="hero"></div><div class="ttl"><b id="an"></b><span id="as"></span></div><div id="setp"></div><div id="musp"></div><div id="scrp"></div><button id="back">חזרה</button></div><div id="ext"><canvas width="1280" height="720"></canvas><div class="tg2"></div><div id="dock"></div></div><div id="cch" aria-label="control centre"></div><div id="cc"></div><div id="trip"></div><div id="vosd"></div><div id="toast"></div><div id="dim"></div>
+  <div id="app"><div class="hero" id="hero"></div><div class="ttl"><b id="an"></b><span id="as"></span></div><div id="setp"></div><div id="musp"></div><div id="scrp"></div><button id="back">חזרה</button></div><div id="ext"><canvas width="1280" height="720"></canvas><div class="tg2"></div><div id="dock"></div></div><div id="cch" aria-label="control centre"></div><div id="cc"></div><div id="trip"></div><div id="dest" role="group"></div><div id="vosd"></div><div id="toast"></div><div id="dim"></div>
 </div>
 <script>
 'use strict';
@@ -393,7 +395,7 @@ const S=1,R=true,$=i=>document.getElementById(i),ui=$('ui'),TAU=Math.PI*2,Q=new 
 /* Host bridge: the Android app injects window.CarHost {open(id), speak(text)}; without it this runs as a demo. */
 /* the Android app exposes window.CarNative (strings only); this wraps it into CarHost */
 if(!window.CarHost&&window.CarNative){const N=window.CarNative,j=v=>JSON.stringify(v===undefined?null:v),has=k=>{try{return typeof N[k]==='function'}catch(e){return false}},H={},S=v=>String(v==null?'':v),add=(k,f)=>{if(has(k))H[k]=(...a)=>{try{return f(...a)}catch(e){console.error(e)}}};
-  add('speak',(t,l)=>N.speak(S(t),l||'en-GB'));add('open',k=>N.open(S(k)));add('launch',id=>N.launch(S(id)));add('set',(k,v)=>N.set(S(k),j(v)));add('call',n=>N.call(S(n)));add('radio',(c,f)=>N.radio(S(c),S(f)));add('media',(c,a)=>N.media(S(c),S(a)));add('update',()=>N.update());add('navTo',(a,b)=>N.navTo(S(a),S(b)));add('lang',l=>N.lang(S(l)));add('home',k=>N.home(S(k)));add('dockSize',m=>N.dockSize(!!m));if(has('greetOk'))H.greetOk=()=>{try{return N.greetOk()===true}catch(e){return true}};add('pickContacts',()=>N.pickContacts());add('shareContacts',on=>N.shareContacts(!!on));
+  add('speak',(t,l)=>N.speak(S(t),l||'en-GB'));add('open',k=>N.open(S(k)));add('launch',id=>N.launch(S(id)));add('set',(k,v)=>N.set(S(k),j(v)));add('call',n=>N.call(S(n)));add('radio',(c,f)=>N.radio(S(c),S(f)));add('media',(c,a)=>N.media(S(c),S(a)));add('update',()=>N.update());add('navTo',(a,b)=>N.navTo(S(a),S(b)));add('navFav',k=>N.navFav(S(k)));add('placeName',(a,b,k)=>N.placeName(S(a),S(b),S(k)));add('takeover',()=>N.takeover());add('lang',l=>N.lang(S(l)));add('home',k=>N.home(S(k)));add('dockSize',m=>N.dockSize(!!m));if(has('greetOk'))H.greetOk=()=>{try{return N.greetOk()===true}catch(e){return true}};add('pickContacts',()=>N.pickContacts());add('shareContacts',on=>N.shareContacts(!!on));
   if(has('diagAsync')||has('diag'))H.diag=()=>new Promise(ok=>{let done=false;const fin=d=>{if(!done){done=true;ok(Array.isArray(d)?d:[])}};window.onDiag=fin;setTimeout(()=>fin([]),9000);try{if(has('diagAsync'))N.diagAsync();else fin(JSON.parse(N.diag()||'[]'))}catch(e){fin([])}});
   window.CarHost=H}
 const host=window.CarHost||null,still=Q.has('still');
@@ -718,7 +720,7 @@ function music(){const S2=T().songs,idle=host&&!NOW;$('sn').textContent=NOW?NOW.
 $('pl').onclick=()=>{play=!play;if(host&&host.media)host.media(play?'play':'pause');music()};$('nx').onclick=()=>{if(host&&host.media)return host.media('next');song=(song+1)%3;pos=0;music()};$('pv').onclick=()=>{if(host&&host.media)return host.media('prev');song=(song+2)%3;pos=0;music()};
 /* ---------- speed: detected automatically. Priority: the car app (window.setSpeed, from GPS or the car's own data) -> phone/tablet GPS -> ?demo ---------- */
 const live={kmh:0,at:0,src:''},demo=Q.has('demo');
-function setDrive(on){if(on===drive)return;drive=on;$('drv').setAttribute('aria-pressed',on);ui.classList.toggle('drive',on);if(on)boost=Math.max(boost,1.2)}
+function setDrive(on){if(on===drive)return;drive=on;if(typeof destMove==='function')try{destMove(true)}catch(e){}$('drv').setAttribute('aria-pressed',on);ui.classList.toggle('drive',on);if(on)boost=Math.max(boost,1.2)}
 window.setPos=(a,b)=>{live.lat=a;live.lon=b};window.setSpeed=k=>{live.kmh=Math.max(0,+k||0);live.at=performance.now();live.src='host'};
 /* demo only (not on the car unit): a button that pretends to drive at 130 km/h */
 if(!host)addEventListener('load',()=>{const b=document.createElement('button');b.id='demofast';b.type='button';let on=false,iv=0;const lab=()=>{b.textContent=on?(lang==='he'?'עצור הדגמה':'Stop demo'):(lang==='he'?'הדגמה: נסיעה 130 קמ״ש':'Demo: drive 130 km/h')};lab();
@@ -731,10 +733,10 @@ if(!host&&!demo&&!still&&navigator.geolocation){let prev=null,fb=0;try{navigator
     if(dt>=.5&&dt<10&&c.accuracy<35&&d>c.accuracy*.5){fb=fb?fb*.5+d/dt*3.6*.5:d/dt*3.6;k=fb}else if(dt>=.5&&d<=c.accuracy*.5){fb=0;k=0}}
   prev={t:p.timestamp,la:c.latitude,lo:c.longitude};if(k==null||c.accuracy>80)return;live.kmh=k<.8?0:k;live.lat=c.latitude;live.lon=c.longitude;live.at=performance.now();live.src='gps'},()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:15000})}catch(e){}}
 let slowSince=0;function beepOnce(){try{const a=beepOnce.a||(beepOnce.a=new (window.AudioContext||window.webkitAudioContext)()),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,a.currentTime);g.gain.exponentialRampToValueAtTime(.25,a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.35);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.4)}catch(e){}}function autoDrive(t){if(demo){live.kmh=t%40<5?0:Math.min(150+40*Math.sin(t*.35),(t%40-5)*14)}else if(live.src==='gps'&&performance.now()-live.at>8000)live.kmh*=.97;
-  {const al=cfg.alert&&speed>cfg.alertV;if(al!==ui.classList.contains('alert')){ui.classList.toggle('alert',al);if(al)beepOnce()}}if(speed>cfg.thr){slowSince=0;if(!drive&&cfg.autoNav&&host&&host.open&&!autoNavDone){autoNavDone=true;host.open('nav')}setDrive(true)}else if(drive){if(speed<3){if(!slowSince)slowSince=t;else if(t-slowSince>4)setDrive(false)}else slowSince=0}
+  {const al=cfg.alert&&speed>cfg.alertV;if(al!==ui.classList.contains('alert')){ui.classList.toggle('alert',al);if(al)beepOnce()}}if(speed>cfg.thr){slowSince=0;/* a destination question on the screen comes first */if(cfg.autoNav&&host&&host.open&&!autoNavDone&&!destOn){if(!drive||autoNavWait){autoNavDone=true;autoNavWait=false;host.open('nav')}}else if(!drive&&destOn&&!autoNavDone)autoNavWait=true;setDrive(true)}else if(drive){if(speed<3){if(!slowSince)slowSince=t;else if(t-slowSince>4)setDrive(false)}else slowSince=0}
   /* the trip ends after 3 minutes parked, not at every red light */
   if(!drive&&trip&&slowSince&&t-slowSince>180&&window.tripEnd)tripEnd()}
-let autoNavDone=false;
+let autoNavDone=false,autoNavWait=false;
 
 /* ---------- 3D car: drag to turn, tap to flash ---------- */
 const REST=[.6,.82,.52][S-1];let V=null;try{V=Q.has('dock')?null:Car3D($('cv'))}catch(e){console.error(e)}
@@ -862,7 +864,7 @@ function pick(){const en=voices.filter(v=>/^en/i.test(v.lang)),gb=en.filter(v=>/
 let said=false;function speak(t){said=true;if(host&&host.speak)return host.speak(t,'en-GB');if(!sy)return;sy.cancel();const u=new SpeechSynthesisUtterance(t),v=pick();if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=.95;u.pitch=1.04;sy.speak(u)}
 let timers=[];const later=(f,ms)=>timers.push(setTimeout(f,ms)),stop=()=>{timers.forEach(clearTimeout);timers=[]};
 /* force: the "replay" button speaks every time; otherwise the app allows the voice once per 5 minutes */
-function ignition(force){stop();autoNavDone=false;if(egg)closeEgg();ui.classList.remove('talk');ui.classList.add('off','boot');void ui.offsetWidth;ui.classList.remove('off');sweep=1;boost=2;bootAt=performance.now()/1000;sig='';
+function ignition(force){stop();autoNavDone=false;autoNavWait=false;destHide();later(destShow,3400);if(egg)closeEgg();ui.classList.remove('talk');ui.classList.add('off','boot');void ui.offsetWidth;ui.classList.remove('off');sweep=1;boost=2;bootAt=performance.now()/1000;sig='';
   const m=greeting(now());$('h1').textContent=m.g;$('h2').textContent=m.date+'. '+m.w+'.';
   const e=greeting(now(),TXT.en);said=false;const voice=cfg.greet&&(force===true||!host||!host.greetOk||host.greetOk());later(()=>{ui.classList.add('talk');if(voice)speak(`${e.g}${cfg.name?', '+cfg.name:''}. ${e.w}. ${e.date}.`+(cfg.wx&&WX?` It's ${WX.t} degrees, ${wxName(WX.code)[1]}.`:''));else said=true;if(sy&&!host)setTimeout(()=>{if(!sy.speaking&&!sy.pending)said=false},600)},1100);
   pending=`${e.g}. ${e.w}. ${e.date}.`;later(()=>ui.classList.remove('boot'),2800);later(()=>ui.classList.remove('talk'),8200)}
@@ -887,7 +889,7 @@ const cfg={bright:100,night:'auto',vol:60,navvol:70,greet:true,wifi:true,bt:true
   nightBr:45,dockPct:100,dockLift:52,clock24:true,zoom:100,ox:0,oy:0,fx:true,anim:'full',saver:'clock',saverMin:5,units:'kmh',
   eqp:'flat',eq:[0,0,0,0,0,0,0,0,0,0],bass:0,treble:0,loud:true,sub:4,bal:[-.5,-.4],focus:'driver',sdv:2,startVol:35,duck:true,beep:false,
   hot:false,data:true,mirror:'auto',autoBt:true,
-  alert:true,alertV:110,autoNav:true,noVideo:true,cam:true,camLines:true,camMirror:false,
+  alert:true,alertV:110,autoNav:true,smartDest:true,oneLook:true,hideBars:false,noVideo:true,cam:true,camLines:true,camMirror:false,
   swc:true,volt:true,lowV:11.8,
   navApp:'waze',musApp:'spotify',bootApp:'none',
   name:'',wx:true,remind:true,testDate:'',insDate:'',oilKm:15000,
@@ -988,6 +990,9 @@ function catRowsAll(c){switch(c){
     {type:'kv',t:['פרטי חיבור','Connection info'],rows:[[['אות סלולרי','Signal'],host?'—':'4G · ▂▄▆_'],[['כתובת IP','IP'],'—']]}]};
   case 'drv':return{m:[{type:'tg',k:'alert',t:['התראת מהירות','Speed alert'],u:['המד מאדים וצפצוף קצר','Gauge turns red with a beep']},
     {type:'st',k:'alertV',t:['התראה מעל','Alert above'],min:30,max:200,step:5,f:v=>v+' '+T().unit},
+    {type:'tg',k:'smartDest',t:['כרטיס יעד חכם','Smart destination'],u:['בהתנעה מציע לאן לנסוע ולומד את ההרגלים שלך. נשמר רק במכשיר','Suggests where to go and learns your routine. Kept on this unit only'],w:1,on:()=>{if(!cfg.smartDest)destHide()}},
+    {type:'bt',t:['הבית','Home'],u:D.home?['נשמר. אפשר לעדכן למקום הנוכחי','Saved. Can be updated to where you are']:['עומדים ליד הבית ושומרים. בינתיים: הבית ששמור ב־Waze','Save it while parked at home. Until then: Home saved in Waze'],b:['אני בבית','I\'m home'],act:()=>destSet('home')},
+    {type:'bt',t:['העבודה','Work'],u:D.work?['נשמר. אפשר לעדכן למקום הנוכחי','Saved. Can be updated to where you are']:['עומדים ליד העבודה ושומרים. בינתיים: העבודה ששמורה ב־Waze','Save it while parked at work. Until then: Work saved in Waze'],b:['אני בעבודה','I\'m at work'],act:()=>destSet('work')},
     {type:'tg',k:'autoNav',t:['פתיחת Waze בתחילת נסיעה','Open Waze when driving starts']},
     {type:'tg',k:'noVideo',t:['חסימת וידאו בנסיעה','Block video while driving'],u:['בטיחות','Safety']},
     {type:'kv',t:['מהירות עכשיו','Speed now'],w:1,rows:[[['מקור','Source'],[live.src==='host'?'הרכב':live.src==='gps'?'GPS':'—',live.src==='host'?'Car':live.src==='gps'?'GPS':'—']],[['מהירות','Speed'],Math.round(speed)+' '+T().unit]]}],
@@ -1018,8 +1023,11 @@ function catRowsAll(c){switch(c){
   case 'sec':return{m:[{type:'tg',k:'pin',t:['קוד לנעילת הגדרות','PIN for settings']},
     {type:'tg',k:'valet',t:['מצב ולט','Valet mode'],u:['מסתיר אנשי קשר, מיקומים ומוזיקה','Hides contacts, places and music']},
     {type:'tg',k:'guest',t:['מצב אורח','Guest mode'],u:['נהג אחר, בלי הנתונים שלך','Another driver, none of your data']},
-    {type:'bt',t:['ניקוי היסטוריה','Clear history'],u:['יעדים אחרונים ושירים','Recent places and songs'],b:['נקה','Clear'],act:()=>{try{localStorage.removeItem('lastTrip');localStorage.removeItem('park')}catch(e){}lastTrip=null;park=null;toast(tr(['ההיסטוריה נוקתה','History cleared']))}}],a:[]};
+    {type:'bt',t:['ניקוי היסטוריה','Clear history'],u:['יעדים אחרונים ושירים','Recent places and songs'],b:['נקה','Clear'],act:()=>{try{localStorage.removeItem('lastTrip');localStorage.removeItem('park');localStorage.removeItem('dest')}catch(e){}lastTrip=null;park=null;D=destLoad();destHide();toast(tr(['ההיסטוריה נוקתה','History cleared']))}}],a:[]};
   case 'sys':return{m:[{type:'tg',k:'upd',t:['עדכונים אוטומטיים','Automatic updates'],u:['העיצוב מתעדכן לבד בכל הדלקה','Design updates itself on start']},
+    ...(host&&host.takeover?[{type:'bt',w:1,t:['Orbit כמערכת של המכשיר','Orbit as the unit\'s system'],u:HS.takeover?['פעיל. כל ההרשאות מאושרות','Active. All approvals are in place']:['פעם אחת, מתוך המכשיר ובלי מחשב. ההסבר נמצא בדף ההתקנה','Once, on the unit itself, no computer. The steps are on the install page'],b:HS.takeover?['בדיקה חוזרת','Again']:['חיבור','Connect'],act:()=>host.takeover()},
+      ...(HS.takeover?[{type:'tg',k:'oneLook',t:['מראה אחיד','One look'],u:['מסך הבית של היצרן לא קופץ, והרקע בין אפליקציות שחור','The maker\'s home screen stays away, black between apps']}]:[]),
+      ...(HS.canHideBars?[{type:'tg',k:'hideBars',t:['הסתרת הפסים של היצרן','Hide the maker\'s bars'],u:['בכל האפליקציות. החלקה מקצה המסך מחזירה אותם לרגע','In every app. A swipe from the edge shows them for a moment'],on:()=>{if(cfg.hideBars)toast(tr(['פתח Waze ובדוק שהפס שלנו נראה טוב. אם לא: לכבות כאן','Open Waze and check our bar. If it looks wrong, switch this off']))}}]:[])]:[]),
     {type:'bt',t:['בדיקת המכשיר','Unit check'],u:['בודק מה המכשיר מאפשר: אנשי קשר, רדיו, נתוני רכב','What the unit allows: contacts, radio, car data'],b:['בדוק','Check'],w:1,act:()=>{if(!host||!host.diag){toast(tr(['זמין במכשיר ברכב','Available on the car unit']));return}toast(tr(['בודק את המכשיר…','Checking the unit…']));Promise.resolve(host.diag()).then(d=>{DIAG=Array.isArray(d)?d:[];DIAG.unshift({name:'מסך',ok:true,info:`${(window.SCREEN||[innerWidth,innerHeight]).join('×')} · יחס ${devicePixelRatio} · קנה מידה ${K.toFixed(2)}`});const pf=perf();if(pf){let gpu='';try{const e=V.gl.getExtension('WEBGL_debug_renderer_info');gpu=e?' · '+clean(V.gl.getParameter(e.UNMASKED_RENDERER_WEBGL)):''}catch(e){}DIAG.unshift({name:tr(['חלקות המסך הראשי','Home screen smoothness']),ok:pf.fps>=(pf.level>=3?17:26)&&pf.worst<120,info:`${pf.fps} תמונות בשנייה · ציור ${pf.work}ms · הכי איטי ${pf.worst}ms · רמה ${pf.level}${gpu}`})}buildSet()}).catch(()=>toast(tr(['הבדיקה נכשלה','The check failed'])))}},
     {type:'bt',t:['בדיקת הפס מעל אפליקציות','Test the bar over apps'],u:['הפס יופיע כאן ל־8 שניות','The bar appears here for 8 seconds'],b:['הצג','Show'],w:1,act:()=>host&&host.open?host.open('test-bar'):toast(tr(['זמין במכשיר ברכב','Available on the car unit']))},
     ...(DIAG?[{type:'kv',w:1,t:['תוצאות הבדיקה','Check results'],rows:DIAG.map(d=>[d.name,(d.ok?'✓ ':'✗ ')+d.info])}]:[]),
@@ -1148,7 +1156,8 @@ function sharePanel(ls){const L=SHARE;
   ls.innerHTML=`<div class="empty">${svg('call')}<b>${tr(['קבלת אנשי קשר מהאייפון','Contacts from the iPhone'])}</b>`+(L.error?`<span>${tr(['המכשיר לא מחובר לרשת. חבר אותו ל־Wi‑Fi או לנקודה החמה של האייפון ונסה שוב','The unit has no network. Connect it to Wi‑Fi or to the iPhone\'s hotspot and try again'])}</span>`:L.wait?`<span>${tr(['רגע, פותח…','One moment…'])}</span>`:`<ol class="shl"><li>${tr(['באייפון: אנשי קשר › רשימות › לחיצה ארוכה על ״כל אנשי הקשר״ › ייצוא › שמירה ב״קבצים״','iPhone: Contacts › Lists › press and hold All Contacts › Export › Save to Files'])}</li><li>${tr(['הטלפון והמכשיר באותה רשת (או המכשיר מחובר לנקודה החמה של הטלפון)','Phone and unit on the same network (or the unit on the phone\'s hotspot)'])}</li><li>${tr(['ב־Safari להקליד את הכתובת, לבחור את הקובץ ולהקליד את הקוד:','In Safari type the address, choose the file and enter the code:'])}</li></ol><div class="shu">http://${L.url}</div><div class="shc">${L.code}</div>`)+`<div class="eb">${L.error?`<button class="bt" data-h="wifi">${tr(['חיבור ל־Wi‑Fi','Connect Wi‑Fi'])}</button><button class="bt" data-again>${tr(['לנסות שוב','Try again'])}</button>`:''}<button class="bt" data-close>${tr(['סגירה','Close'])}</button></div></div>`;
   ls.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>host.open(b.dataset.h));const ag=ls.querySelector('[data-again]');if(ag)ag.onclick=shareOn;ls.querySelector('[data-close]').onclick=()=>{shareOff();buildPhone()}}
 /* what the car app is allowed to see (sent by the app); in the car no demo data is ever shown */
-let HS={};window.setHostState=o=>{HS=o||{};if(cur&&cur.k==='tel')buildPhone();if(cur&&cur.k==='mus')buildMusic();music()};
+window.onTakeover=(s,m)=>{const t=$('toast');toast(clean(m));clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),s==='wait'?60000:9000)};
+let HS={};window.setHostState=o=>{const was=HS.takeover;HS=o||{};if(cur&&cur.k==='set'&&cat==='sys'&&was!==HS.takeover)buildSet();if(cur&&cur.k==='tel')buildPhone();if(cur&&cur.k==='mus')buildMusic();music()};
 if(host){PPL=[];REC=[];play=false;pos=0}
 const pnm=i=>(PPL[i]||['',''])[lang==='he'?0:1]||'';
 if(host)ui.classList.add('unit');
@@ -1295,8 +1304,43 @@ window.setWeather=w=>{const ok=w&&typeof w==='object'&&isFinite(+w.t);if(!ok){WX
  const sg=ui.querySelector('.spd');if(sg){sg.style.cursor='pointer';sg.addEventListener('click',()=>{openCC(true)})}}
 {let y0=null;$('cch').addEventListener('pointerdown',e=>{e.stopPropagation();y0=e.clientY});addEventListener('pointerup',e=>{if(y0!=null&&e.clientY-y0>30)openCC(true);y0=null})}
 $('cc').addEventListener('pointerdown',e=>{e.stopPropagation();const y0=e.clientY;const up=ev=>{removeEventListener('pointerup',up);if(y0-ev.clientY>60)openCC(false)};addEventListener('pointerup',up)});
+/* ---------- smart destination: learns where the car goes and when; everything stays on this unit ----------
+   D.v: past drives {d: left at, a: arrived at, f: from [lat,lon], p: to [lat,lon]}; D.from / D.last: the drive going on now */
+const DKM=(a,b)=>{const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])/2*r),y=(b[0]-a[0])*r;return 6371*Math.hypot(x,y)},dNear=(a,b)=>!!a&&!!b&&DKM(a,b)<.4,
+  okP=p=>Array.isArray(p)&&p.length===2&&isFinite(p[0])&&isFinite(p[1])&&p[0]!==null&&p[1]!==null;
+function destLoad(o){const d=o&&typeof o==='object'?o:{},at=x=>x&&okP(x.p)&&isFinite(x.at)?{p:x.p,at:+x.at}:null;return{home:okP(d.home)?d.home:null,work:okP(d.work)?d.work:null,from:at(d.from),last:at(d.last),v:(Array.isArray(d.v)?d.v:[]).filter(v=>v&&okP(v.p)&&okP(v.f)&&isFinite(v.d)&&isFinite(v.a)).slice(-200),names:d.names&&typeof d.names==='object'?d.names:{}}}
+/* home, when the user did not set it: where the car slept at least twice */
+function destHome(D){if(D.home)return D.home;const n=[];for(let i=0;i<D.v.length;i++){const a=D.v[i],b=D.v[i+1];if(!b)break;const t=new Date(a.a);t.setHours(3,0,0,0);if(+t<a.a)t.setDate(t.getDate()+1);if(+t<b.d&&b.d-a.a<3*864e5&&dNear(a.p,b.f)){const c=n.find(c=>dNear(c.p,a.p));if(c)c.n++;else n.push({p:a.p,n:1})}}n.sort((a,b)=>b.n-a.n);return n[0]&&n[0].n>1?n[0].p:null}
+/* up to two suggestions, best first: {k:'home'|'work'|'place', p:[lat,lon]|null} */
+function destPick(D,pos,date){const day=date.getDay(),h=date.getHours()+date.getMinutes()/60,off=d=>d>4,home=destHome(D),work=D.work,out=[],cl=[];
+  const kind=p=>dNear(p,home)?'home':dNear(p,work)?'work':'place',add=o=>{if(!out.some(x=>x.k===o.k&&(o.k!=='place'||dNear(x.p,o.p))))out.push(o)};
+  for(const v of D.v){if(pos&&(dNear(v.p,pos)||!dNear(v.f,pos)))continue;const t=new Date(v.d),dh=Math.abs(t.getHours()+t.getMinutes()/60-h);if(Math.min(dh,24-dh)>1.5||off(t.getDay())!==off(day))continue;
+    const w=(t.getDay()===day?1:.6)*Math.pow(.5,Math.max(0,date-t)/(45*864e5)),c=cl.find(c=>dNear(c.p,v.p));if(c){c.n++;c.w+=w}else cl.push({p:v.p,n:1,w})}
+  cl.filter(c=>c.n>2).sort((a,b)=>b.w-a.w).slice(0,2).forEach(c=>add({k:kind(c.p),p:c.p,learned:true}));
+  const atHome=dNear(pos,home),atWork=dNear(pos,work),W={k:'work',p:work},H={k:'home',p:home};
+  if(!off(day)&&h>=5&&h<11){if(!atWork)add(W);if(!atHome&&home)add(H)}else{if(!atHome)add(H);if(!atWork&&!off(day)&&h>=11&&h<16&&work)add(W)}
+  return out.slice(0,2)}
+let D=destLoad();try{D=destLoad(JSON.parse(localStorage.dest||'null'))}catch(e){}
+const destSave=()=>{try{localStorage.dest=JSON.stringify(D)}catch(e){}},destPos=()=>isFinite(live.lat)&&isFinite(live.lon)?[+(+live.lat).toFixed(5),+(+live.lon).toFixed(5)]:null;
+/* parked for 5 minutes or more since the last movement: that drive is over, and where it ended is where the car went */
+function destArrive(t){if(!D.last||!D.from||t-D.last.at<3e5)return;if(DKM(D.from.p,D.last.p)>.4){D.v.push({d:D.from.at,a:D.last.at,f:D.from.p,p:D.last.p});D.v=D.v.slice(-200)}D.from=null;destSave()}
+let destAt=-1e9;function destMove(force){if(DOCK||cfg.guest||cfg.valet||!cfg.smartDest)return;const n=performance.now();if(!force&&n-destAt<15000)return;const p=destPos();if(!p)return;destAt=n;const t=Date.now();destArrive(t);if(!D.from)D.from={p,at:t};D.last={p,at:t};destSave()}
+const destKey=p=>p.map(x=>(+x).toFixed(3)).join(',');
+window.placeName=(k,n)=>{n=clean(n).slice(0,40);if(!n)return;const ks=Object.keys(D.names);if(ks.length>60)delete D.names[ks[0]];D.names[k]=n;destSave();if(destOn&&destNow)destDraw()};
+let destOn=false,destNow=null,destTook=0;
+const destWord=(o,q)=>o.k==='home'?tr(q?['הביתה?','Home?']:['הביתה','Home']):o.k==='work'?tr(q?['לעבודה?','Work?']:['לעבודה','Work']):(D.names[destKey(o.p)]||tr(['היעד הקבוע','Usual place']))+(q?'?':'');
+function destDraw(){const c=$('dest'),[a,b]=destNow,day=now().toLocaleDateString(T().locale,{weekday:'long'});
+  c.innerHTML=`<button class="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${a.k==='home'?'<path d="M3 11.500 12 4l9 7.500M5.500 10v10h13V10M10 20v-6h4v6"/>':a.k==='work'?'<rect x="3" y="8" width="18" height="12" rx="2.500"/><path d="M9 8V5.500h6V8M3 13h18"/>':SV.pin}</svg><div><b></b><span></span></div></button>${b?'<button class="alt"></button>':''}<button class="x" aria-label="${tr(['סגירה','Close'])}">✕</button>`;
+  c.querySelector('.go b').textContent=destWord(a,true);c.querySelector('.go span').textContent=a.learned?tr([`כמו בדרך כלל ב${day} בשעה הזאת`,`As usual on ${day} at this time`]):tr(['נגיעה אחת מתחילה ניווט ב־Waze','One tap starts Waze']);
+  c.querySelector('.go').onclick=()=>destGo(a);if(b){const x=c.querySelector('.alt');x.textContent=destWord(b);x.onclick=()=>destGo(b)}c.querySelector('.x').onclick=()=>destHide()}
+function destHide(){destOn=false;clearTimeout(destHide.h);$('dest').classList.remove('on')}
+function destGo(o){destHide();destTook=Date.now();autoNavDone=true;if(!host){toast(tr(['ברכב: Waze ייפתח עם היעד הזה','In the car: Waze opens with this destination']));return}if(o.p&&host.navTo)host.navTo(String(o.p[0]),String(o.p[1]));else if(host.navFav)host.navFav(o.k);else host.open('nav')}
+function destShow(){if(DOCK||still||!cfg.smartDest||cfg.guest||cfg.valet||cur||egg||(!host&&!Q.has('dest'))||Date.now()-destTook<6e5)return;destArrive(Date.now());destNow=destPick(D,destPos()||(D.last&&D.last.p),now());if(!destNow.length)return;
+  for(const o of destNow)if(o.k==='place'&&!D.names[destKey(o.p)]&&host&&host.placeName)host.placeName(String(o.p[0]),String(o.p[1]),destKey(o.p));
+  destDraw();destOn=true;$('dest').classList.add('on');clearTimeout(destHide.h);destHide.h=setTimeout(destHide,25000)}
+function destSet(k){const p=destPos();if(!p){toast(tr(['אין עדיין מיקום. נסה שוב תחת כיפת השמיים','No position yet. Try again outdoors']));return}D[k]=p;destSave();toast(tr(k==='home'?['המקום הזה נשמר כבית','Saved as home']:['המקום הזה נשמר כעבודה','Saved as work']));if(cur&&cur.k==='set')buildSet()}
 /* trips: measured from the real speed, summary when the car stops, parking spot saved */
-function tripTick(dt){if(drive){if(!trip)trip={km:0,t:0,max:0};trip.km+=speed*dt/3600;trip.t+=dt;trip.max=Math.max(trip.max,speed)}}
+function tripTick(dt){if(drive){destMove();if(!trip)trip={km:0,t:0,max:0};trip.km+=speed*dt/3600;trip.t+=dt;trip.max=Math.max(trip.max,speed)}}
 function tripEnd(){if(!trip||trip.t<60){trip=null;return}lastTrip={...trip,avg:trip.km/(trip.t/3600),at:Date.now()};park=isFinite(live.lat)&&isFinite(live.lon)?{at:Date.now(),lat:live.lat,lon:live.lon}:park;trip=null;try{localStorage.lastTrip=JSON.stringify(lastTrip);localStorage.park=JSON.stringify(park)}catch(e){}
   const c=$('trip');c.innerHTML=`<b>${tr(['הנסיעה הסתיימה','Trip complete'])}</b><div><i>${lastTrip.km.toFixed(1)}</i><span>${tr(['ק״מ','km'])}</span></div><div><i>${Math.round(lastTrip.t/60)}</i><span>${tr(['דקות','min'])}</span></div><div><i>${Math.round(lastTrip.avg)}</i><span>${tr(['ממוצע','avg'])}</span></div><div><i>${Math.round(lastTrip.max)}</i><span>${tr(['מקסימום','top'])}</span></div>`;c.classList.add('on');setTimeout(()=>c.classList.remove('on'),12000)}
 /* volume: the car app reports every change (steering wheel, unit buttons, our bar); here it is shown as "11 / 20" */
@@ -1312,7 +1356,7 @@ let cur=null;const P=$('app'),H=$('hero');
 const shut=o=>S===1?`circle(${o.sz/2}px at ${o.X}px ${o.Y}px)`:S===2?`circle(0px at 640px 262px)`:`inset(${o.Y-54}px ${1280-o.X-54}px ${720-o.Y-54}px ${o.X-54}px round 30px)`;
 const open=o=>S===1?`circle(1400px at ${o.X}px ${o.Y}px)`:S===2?'circle(1000px at 640px 262px)':'inset(0px 0px 0px 0px round 0px)';
 const from=o=>S===2?'translate(0,-8px) scale(.12)':`translate(${o.X-640}px,${o.Y-270}px) scale(${o.sz/300})`;
-function enter(o){if(cur||ui.classList.contains('off'))return;if(o.k==='nav'||o.k==='drv'){if(host&&host.open){host.open(o.k);return}openExt(o.k==='nav'?'waze':'carplay',o.t);return}cur=o;enterAt=performance.now()/1000;boost=2.5;H.innerHTML='';const w=document.createElement('div');w.className='k-'+o.k;w.style.cssText='position:absolute;inset:0';w.append(instrument(o.k,300));H.append(w);
+function enter(o){if(cur||ui.classList.contains('off'))return;destHide();if(o.k==='nav'||o.k==='drv'){if(host&&host.open){host.open(o.k);return}openExt(o.k==='nav'?'waze':'carplay',o.t);return}cur=o;enterAt=performance.now()/1000;boost=2.5;H.innerHTML='';const w=document.createElement('div');w.className='k-'+o.k;w.style.cssText='position:absolute;inset:0';w.append(instrument(o.k,300));H.append(w);
   $('an').textContent=o.t;$('as').textContent=host?T().opening:o.k==='set'?T().credit:T().demo;
   P.style.transition=H.style.transition='none';P.style.clipPath=shut(o);H.style.transform=from(o);void P.offsetWidth;P.style.transition=H.style.transition='';
   burst(o.X,o.Y,false);P.classList.add('fresh');clearTimeout(P.fr);P.fr=setTimeout(()=>P.classList.remove('fresh'),1300);if(o.k==='set'){buildSet();P.classList.add('set')}if(o.k==='mus'){buildMusic();P.classList.add('mus')}if(SCR[o.k]){SCR[o.k]();P.classList.add('scr')}
