@@ -25,6 +25,16 @@ object Diag {
         add("מסך היצרן נדחק הצידה", true, "${Takeover.returned} פעמים מאז ההדלקה")
         add("המערכת של המכשיר", true, "אנדרואיד ${android.os.Build.VERSION.RELEASE}, SDK ${android.os.Build.VERSION.SDK_INT} · ${android.os.Build.DISPLAY}")
         add("חתימת המערכת", true, Takeover.signature(ctx))
+        val nw = NavWindow.state(ctx)
+        add("Waze בחלון קטן", nw == "ready", when (nw) {
+            "ready" -> NavWindow.report(ctx)
+            "perm" -> "חסרות הרשאות מערכת (Orbit כמערכת של המכשיר)"
+            "restart" -> "צריך להפעיל מחדש את המכשיר פעם אחת"
+            "failed" -> "המכשיר פותח אותו על כל המסך. " + NavWindow.report(ctx)
+            "none" -> "אפליקציית הניווט לא מותקנת"
+            else -> "כבוי בהגדרות"
+        })
+        add("פרטי חלון הניווט", true, NavWindow.details(ctx))
         val motion = Takeover.motion(ctx)
         add("חיישן תנועה", motion.isNotEmpty(), motion.ifEmpty { "אין" })
         val hears = android.speech.SpeechRecognizer.isRecognitionAvailable(ctx)

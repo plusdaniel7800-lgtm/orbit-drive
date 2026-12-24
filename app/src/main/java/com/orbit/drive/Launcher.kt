@@ -35,9 +35,12 @@ object Launcher {
         "msg" to listOf("whatsapp", "messag", "mms"),
     )
 
-    fun start(ctx: Context, intent: Intent): Boolean = try {
+    fun packagesOf(id: String): List<String> = ALIASES[id] ?: listOf(id)
+
+    fun start(ctx: Context, intent: Intent, opts: android.os.Bundle? = null): Boolean = try {
         Startup.userLeft()
-        ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        NavWindow.left()
+        ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), opts)
         true
     } catch (e: Exception) {
         false
@@ -68,7 +71,7 @@ object Launcher {
         if (pkg == null || pkg == ctx.packageName) return false
         val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false
         Takeover.userOpened(pkg)
-        val ok = start(ctx, i)
+        val ok = start(ctx, i, NavWindow.fullScreen(ctx, pkg))
         if (ok && Rules.isCarplay(pkg)) Zlink.hint(ctx)
         if (ok) {
             Hub.ownSettingsOpen = !withBar
@@ -126,7 +129,9 @@ object Launcher {
 
     fun navTo(ctx: Context, lat: String, lon: String) {
         val waze = Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?ll=$lat,$lon&navigate=yes")).setPackage("com.waze")
-        val ok = start(ctx, waze) || start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon")))
+        // the small window is on the home screen: the drive starts right there
+        if (NavWindow.pkg(ctx) == "com.waze" && NavWindow.openIn(waze)) return
+        val ok = start(ctx, waze, NavWindow.fullScreen(ctx, "com.waze")) || start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon")))
         if (ok) {
             Hub.ownSettingsOpen = false
             OverlayService.show(ctx)
@@ -135,7 +140,9 @@ object Launcher {
 
     fun navFav(ctx: Context, which: String) {
         val fav = if (which == "work") "work" else "home"
-        if (start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?favorite=$fav&navigate=yes")).setPackage("com.waze"))) {
+        val waze = Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?favorite=$fav&navigate=yes")).setPackage("com.waze")
+        if (NavWindow.pkg(ctx) == "com.waze" && NavWindow.openIn(waze)) return
+        if (start(ctx, waze, NavWindow.fullScreen(ctx, "com.waze"))) {
             Hub.ownSettingsOpen = false
             OverlayService.show(ctx)
         } else Hub.toast("Waze לא נמצא במכשיר")
