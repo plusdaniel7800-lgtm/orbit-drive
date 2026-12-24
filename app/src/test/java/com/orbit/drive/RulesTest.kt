@@ -329,4 +329,47 @@ class RulesTest {
         assertEquals(true, Rules.mayReturn(listOf(0L, 5_000L, 9_000L), 9_000 + 601_000))
         assertEquals(true, Rules.mayReturn(listOf(0L, 50_000L, 90_000L), 95_000))
     }
+
+    @Test fun smallNavigationWindow() {
+        fun s(on: Boolean = true, app: Boolean = true, feature: Boolean = false, secure: Boolean = true, allowed: Boolean = true, set: Int = 4, boot: Int = 5, fails: Int = 0, worked: Boolean = false, failedAt: Int = -1) =
+            Rules.navWindow(on, app, feature, secure, allowed, set, boot, fails, worked, failedAt)
+        assertEquals("off", s(on = false))
+        assertEquals("none", s(app = false))
+        assertEquals("perm", s(secure = false, allowed = false))
+        assertEquals("restart", s(set = 5))                 // switched on in this start of the unit: counts from the next
+        assertEquals("ready", s())
+        assertEquals("ready", s(set = -1))                  // it was already on, not by Orbit
+        assertEquals("ready", s(feature = true, secure = false, allowed = false))
+        assertEquals("restart", s(fails = 1, failedAt = 5)) // the app may still have been open full screen: once more after a restart
+        assertEquals("ready", s(fails = 1, failedAt = 4))
+        assertEquals("failed", s(fails = 2, failedAt = 4))
+        assertEquals("ready", s(fails = 2, worked = true))  // it worked before: one bad moment does not end it
+        assertEquals("failed", s(fails = 3, worked = true))
+    }
+
+    @Test fun whichWindowIsTried() {
+        // Topway's own navigation window comes first: it needs no approval and no restart
+        assertEquals("tw", Rules.navWay("ready", 0, false))
+        assertEquals("tw", Rules.navWay("perm", 0, false))
+        assertEquals("tw", Rules.navWay("restart", 0, false))
+        // it opened full screen: Android's own window, when that is allowed
+        assertEquals("own", Rules.navWay("ready", 1, false))
+        assertEquals("", Rules.navWay("restart", 1, false))
+        assertEquals("", Rules.navWay("perm", 1, false))
+        assertEquals("", Rules.navWay("failed", 1, false))
+        // it worked once: one bad moment does not end it, three in a row do
+        assertEquals("tw", Rules.navWay("ready", 2, true))
+        assertEquals("own", Rules.navWay("ready", 3, true))
+        // switched off, or no navigation app
+        assertEquals("", Rules.navWay("off", 0, true))
+        assertEquals("", Rules.navWay("none", 0, false))
+    }
+
+    @Test fun whereTheUnitPutsItsWindow() {
+        assertEquals(listOf(.25, .1, .5, .5), Rules.navRect(listOf("320", "72", "640", "360"), 1280, 720))
+        assertEquals(null, Rules.navRect(listOf("", "", "", ""), 1280, 720))        // the unit does not say
+        assertEquals(null, Rules.navRect(listOf("0", "0", "0", "0"), 1280, 720))
+        assertEquals(null, Rules.navRect(listOf("820", "77", "1017", "376"), 1280, 720)) // made for another screen
+        assertEquals(null, Rules.navRect(listOf("0", "0", "1280", "720"), 1280, 720))    // that is no small window
+    }
 }
