@@ -42,6 +42,41 @@ object Rules {
     fun mayReturn(times: List<Long>, nowMs: Long): Boolean =
         times.size < 3 || times[times.size - 1] - times[times.size - 3] > 60_000L || nowMs - times.last() > 10 * 60_000L
 
+    /**
+     * Android's own window for the navigation app. feature: the unit has free windows by itself; allowed: Android's switch for them is on, and
+     * setAtBoot is the start of the unit in which Orbit switched it on (-1: not Orbit), because it only counts from the next one.
+     * Where it never worked, a second try after a restart ends it: the first may only have met the app already open full screen
+     * (failedAt: the start of the unit in which it failed). Where it did work, three failures in a row.
+     */
+    fun navWindow(on: Boolean, installed: Boolean, feature: Boolean, secure: Boolean, allowed: Boolean, setAtBoot: Int, boot: Int, fails: Int, worked: Boolean, failedAt: Int): String = when {
+        !on -> "off"
+        !installed -> "none"
+        fails >= (if (worked) 3 else 2) -> "failed"
+        !worked && fails > 0 && failedAt == boot -> "restart"
+        feature -> "ready"
+        !allowed -> if (secure) "restart" else "perm"
+        setAtBoot == boot -> "restart"
+        else -> "ready"
+    }
+
+    /**
+     * Which window to use now: "tw" is Topway's own navigation window (no approval needed, so it is tried first), "own" is Android's;
+     * empty: none. own: what navWindow says. On a TS10S, Android's window was refused to ordinary apps, so neither is taken for granted.
+     */
+    fun navWay(own: String, twFails: Int, twWorked: Boolean): String = when {
+        own == "off" || own == "none" -> ""
+        twFails < (if (twWorked) 3 else 1) -> "tw"
+        own == "ready" -> "own"
+        else -> ""
+    }
+
+    /** Topway's window stands where the unit's own settings say (x, y, width, height in pixels): as parts of the screen, or null when they make no sense here. */
+    fun navRect(p: List<String>, sw: Int, sh: Int): List<Double>? {
+        val (x, y, w, h) = p.map { it.trim().toIntOrNull() ?: -1 }.takeIf { it.size == 4 } ?: return null
+        if (x < 0 || y < 0 || w < sw / 5 || h < sh / 5 || x + w > sw || y + h > sh || (w > sw * .8 && h > sh * .8)) return null
+        return listOf(x.toDouble() / sw, y.toDouble() / sh, w.toDouble() / sw, h.toDouble() / sh)
+    }
+
     /** A missing approval (overlay, notification access) is asked for again, but not more than once an hour. */
     fun mayAskAgain(nowMs: Long, lastAskMs: Long): Boolean = nowMs - lastAskMs >= HOUR
 

@@ -94,6 +94,12 @@ class MainActivity : ComponentActivity() {
         // no layer of its own: the window is drawn by the graphics chip anyway, and an extra layer is one more full-screen copy per frame
         setContentView(web)
         hideBars()
+        NavWindow.prepare(this)
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(web) { v, i ->
+            val b = i.getInsets(WindowInsetsCompat.Type.systemBars())
+            NavWindow.bars(v, b.top, b.bottom)
+            i
+        }
         Hub.main = web
         Hub.activity = WeakReference(this)
         Speech.init(this)
@@ -157,7 +163,7 @@ class MainActivity : ComponentActivity() {
             // the start-up volume only after a real stop (screen off for a minute or more), not after a quick screen tap off/on
             if (offAt == 0L || System.currentTimeMillis() - offAt >= 60_000L) Controls.startVolume(c)
             Thread { Controls.applySound(c) }.start()
-            if (Hub.mainVisible && ready) Hub.jsMain("window.ignition&&ignition()")
+            if ((Hub.mainVisible || NavWindow.up) && ready) Hub.jsMain("window.ignition&&ignition()")
             else wokeAt = System.currentTimeMillis()
         }
     }
@@ -223,6 +229,7 @@ class MainActivity : ComponentActivity() {
                 .put("sdk", Build.VERSION.SDK_INT)
                 .put("takeover", Takeover.done(this))
                 .put("canHideBars", Takeover.canHideBars(this))
+                .put("navWin", NavWindow.state(this))
                 .put("version", BuildConfig.VERSION_CODE)
                 .put("web", maxOf(Prefs.get(this).getInt("webVersion", 0), Web.bundledVersion(this)))
             Hub.jsMain("window.setHostState&&setHostState($state)")
@@ -297,6 +304,9 @@ class MainActivity : ComponentActivity() {
         Hub.mainVisible = true
         Hub.ownSettingsOpen = false
         hideBars()
+        NavWindow.cameFront(this)
+        // back from another app: the page puts the small navigation window up again
+        if (wasAway || NavWindow.gone) { wasAway = false; NavWindow.gone = false; NavWindow.prepare(this); Hub.jsMain("window.navWinLost&&navWinLost()") }
         OverlayService.hide()
         // Android sometimes forgets to start the music listener after an update or a crash: ask for it again
         if (MediaListener.enabled(this)) try {
@@ -316,6 +326,14 @@ class MainActivity : ComponentActivity() {
         if (System.currentTimeMillis() - p.getLong("lastUpdateCheck", 0L) > 4 * 3600_000L) Updater.check(this, false)
     }
 
+    private var wasAway = false
+
+    /** Android 10 and up keeps Orbit running beside the small window: this is where it hears that it came in front of it. */
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (isTopResumedActivity) NavWindow.cameFront(this)
+    }
+
     private val setupRun = Runnable { nextSetupStep() }
 
     override fun onPause() {
@@ -330,6 +348,9 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         Hub.mainStarted = false
         val awake = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive
+        wasAway = true
+        // the navigation app took the whole screen instead of its window: Orbit is already coming back
+        if (NavWindow.stopped(this, awake)) return
         if (Rules.barAllowed(Hub.ownSettingsOpen, awake, isFinishing || isChangingConfigurations)) OverlayService.show(this)
     }
 

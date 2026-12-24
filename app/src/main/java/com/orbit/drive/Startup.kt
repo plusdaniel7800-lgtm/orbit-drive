@@ -112,7 +112,9 @@ object Startup {
         // without this approval Android silently ignores an app that opens itself
         if (!Settings.canDrawOverlays(app) && !isHome(app)) { note("חסר אישור להופיע מעל אפליקציות"); return false }
         return try {
-            app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            // as the home screen when it is one: only then does Android leave a small window in front when Orbit is touched
+            val i = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            app.startActivity(if (isHome(app)) i.setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME) else i)
             true
         } catch (e: Exception) { Errors.add(app, "start: " + e.message); true }
     }

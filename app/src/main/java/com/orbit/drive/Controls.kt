@@ -29,6 +29,7 @@ object Controls {
         Prefs.get(ctx).edit().putString("cfg_$key", v).apply()
         if (key == "dockPct" || key == "dockLift") OverlayService.refit()
         if (key == "navApp") Prefs.get(ctx).edit().putString("navApp", v).apply()
+        if (key == "navWin") NavWindow.switched(ctx, v == "true")
         if (key == "eq" || key == "bass" || key == "treble") applySound(ctx)
     }
 

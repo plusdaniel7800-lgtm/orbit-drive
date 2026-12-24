@@ -23,6 +23,11 @@ class Bridge(ctx: Context) {
     @JavascriptInterface fun navFav(which: String) { ui.post { Launcher.navFav(app, which) } }
     /** The street of a place the car often goes to: window.placeName(key, name). Silent when the unit cannot tell. */
     @JavascriptInterface fun placeName(lat: String, lon: String, key: String) { Thread { Launcher.placeName(app, lat, lon, key) }.start() }
+    /** Where the small navigation window belongs, as parts of the screen (0 to 1); all zero: none. */
+    @JavascriptInterface fun navWindow(x: String, y: String, w: String, h: String) {
+        val v = listOf(x, y, w, h).map { it.toDoubleOrNull() ?: 0.0 }
+        ui.post { NavWindow.show(v[0], v[1], v[2], v[3]) }
+    }
     /** The one-time step that gives Orbit its permissions. */
     @JavascriptInterface fun takeover() { Takeover.run(app) }
     @JavascriptInterface fun lang(l: String) { Prefs.get(app).edit().putString("lang", l).apply() }
