@@ -365,6 +365,31 @@ class RulesTest {
         assertEquals("", Rules.navWay("none", 0, false))
     }
 
+    @Test fun halfAScreen() {
+        fun s(installed: Boolean = true, direct: Boolean = false, service: Boolean = true, fails: Int = 0, worked: Boolean = false) = Rules.halfState(installed, direct, service, fails, worked)
+        assertEquals("ready", s())
+        assertEquals("access", s(service = false))
+        assertEquals("ready", s(direct = true, service = false))      // newer Android needs no approval
+        assertEquals("none", s(installed = false))
+        assertEquals("ready", s(fails = 1))                           // one more try
+        assertEquals("failed", s(fails = 2))
+        assertEquals("ready", s(fails = 2, worked = true))            // it worked before: one bad moment does not end it
+        assertEquals("failed", s(fails = 3, worked = true))
+    }
+
+    @Test fun theApprovalList() {
+        val long = "com.orbit.drive/com.orbit.drive.SplitService"
+        val short = "com.orbit.drive/.SplitService"
+        assertEquals(long, Rules.withService("", long))
+        assertEquals(long, Rules.withService("null", long))
+        assertEquals("a.b/a.b.C:$long", Rules.withService("a.b/a.b.C", long))        // what others switched on stays
+        assertEquals("a.b/a.b.C:$long", Rules.withService("a.b/a.b.C:$long", long))  // and nothing is listed twice
+        assertEquals(true, Rules.hasService("a.b/a.b.C:$long", long, short))
+        assertEquals(true, Rules.hasService(short, long, short))
+        assertEquals(false, Rules.hasService("a.b/a.b.C", long, short))
+        assertEquals(false, Rules.hasService("", long, short))
+    }
+
     @Test fun whereTheUnitPutsItsWindow() {
         assertEquals(listOf(.25, .1, .5, .5), Rules.navRect(listOf("320", "72", "640", "360"), 1280, 720))
         assertEquals(null, Rules.navRect(listOf("", "", "", ""), 1280, 720))        // the unit does not say

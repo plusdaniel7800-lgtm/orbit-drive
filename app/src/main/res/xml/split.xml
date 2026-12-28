@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- only to divide the screen between the navigation app and Orbit (SplitService.kt): it cannot read the screen -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/split_service"
+    android:notificationTimeout="100"
+    android:packageNames="com.waze,com.google.android.apps.maps,com.tranzmate" />

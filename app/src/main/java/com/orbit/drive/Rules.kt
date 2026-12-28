@@ -70,6 +70,23 @@ object Rules {
         else -> ""
     }
 
+    /**
+     * Half a screen for the navigation app (Half.kt). direct: this Android lets an app open another one beside itself; before that only the
+     * system divides the screen, and asking it needs the user's approval (service). Failures as in navWindow.
+     */
+    fun halfState(installed: Boolean, direct: Boolean, service: Boolean, fails: Int, worked: Boolean): String = when {
+        !installed -> "none"
+        fails >= (if (worked) 3 else 2) -> "failed"
+        !direct && !service -> "access"
+        else -> "ready"
+    }
+
+    /** Android's list of switched-on accessibility services, separated by colons. A service may be written there with its long or its short name. */
+    fun hasService(list: String, long: String, short: String): Boolean = list.split(':').any { it.trim().equals(long, true) || it.trim().equals(short, true) }
+
+    /** The same list with one more; what others switched on stays. */
+    fun withService(list: String, id: String): String = (list.split(':').map { it.trim() }.filter { it.isNotEmpty() && it != "null" && it != id } + id).joinToString(":")
+
     /** Topway's window stands where the unit's own settings say (x, y, width, height in pixels): as parts of the screen, or null when they make no sense here. */
     fun navRect(p: List<String>, sw: Int, sh: Int): List<Double>? {
         val (x, y, w, h) = p.map { it.trim().toIntOrNull() ?: -1 }.takeIf { it.size == 4 } ?: return null

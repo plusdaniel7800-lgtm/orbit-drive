@@ -37,9 +37,20 @@ object Launcher {
 
     fun packagesOf(id: String): List<String> = ALIASES[id] ?: listOf(id)
 
-    fun start(ctx: Context, intent: Intent, opts: android.os.Bundle? = null): Boolean = try {
+    fun start(ctx: Context, intent: Intent, opts: android.os.Bundle? = null): Boolean {
         Startup.userLeft()
         NavWindow.left()
+        Half.drop()
+        // beside the navigation app: whatever is opened gets the whole screen, so the split ends first
+        if (Half.up()) {
+            if (intent.component == null && intent.resolveActivity(ctx.packageManager) == null) return false
+            Half.out { go(ctx, intent, opts) }
+            return true
+        }
+        return go(ctx, intent, opts)
+    }
+
+    private fun go(ctx: Context, intent: Intent, opts: android.os.Bundle?): Boolean = try {
         ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), opts)
         true
     } catch (e: Exception) {
@@ -106,6 +117,7 @@ object Launcher {
             "tts" -> if (!settings(ctx, Intent("com.android.settings.TTS_SETTINGS"))) settings(ctx, Intent(Settings.ACTION_SETTINGS))
             "write-settings" -> settings(ctx, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + ctx.packageName)))
             "home-app" -> Startup.askHome(ctx)
+            "split-access" -> Half.approve(ctx)
             "notif" -> settings(ctx, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             "test-bar" -> {
                 if (!Settings.canDrawOverlays(ctx)) Hub.toast("צריך אישור להופיע מעל אפליקציות")
@@ -130,7 +142,7 @@ object Launcher {
     fun navTo(ctx: Context, lat: String, lon: String) {
         val waze = Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?ll=$lat,$lon&navigate=yes")).setPackage("com.waze")
         // the small window is on the home screen: the drive starts right there
-        if (NavWindow.pkg(ctx) == "com.waze" && NavWindow.openIn(waze)) return
+        if (NavWindow.pkg(ctx) == "com.waze" && (NavWindow.openIn(waze) || Half.send(waze))) return
         val ok = start(ctx, waze, NavWindow.fullScreen(ctx, "com.waze")) || start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon")))
         if (ok) {
             Hub.ownSettingsOpen = false
@@ -141,7 +153,7 @@ object Launcher {
     fun navFav(ctx: Context, which: String) {
         val fav = if (which == "work") "work" else "home"
         val waze = Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?favorite=$fav&navigate=yes")).setPackage("com.waze")
-        if (NavWindow.pkg(ctx) == "com.waze" && NavWindow.openIn(waze)) return
+        if (NavWindow.pkg(ctx) == "com.waze" && (NavWindow.openIn(waze) || Half.send(waze))) return
         if (start(ctx, waze, NavWindow.fullScreen(ctx, "com.waze"))) {
             Hub.ownSettingsOpen = false
             OverlayService.show(ctx)

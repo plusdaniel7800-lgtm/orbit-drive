@@ -62,6 +62,32 @@
             </intent-filter>
         </activity>
 
+        <!-- Orbit's half of the screen beside the navigation app: Android never splits a home screen, so this is a screen of its own -->
+        <activity
+            android:name=".HalfActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|locale|layoutDirection|fontScale"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:stateNotNeeded="true"
+            android:taskAffinity="com.orbit.drive.half"
+            android:windowSoftInputMode="adjustNothing" />
+
+        <!-- divides the screen, nothing else; works only after the user switches it on -->
+        <service
+            android:name=".SplitService"
+            android:exported="true"
+            android:label="Orbit Drive"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/split" />
+        </service>
+
         <!-- after the unit starts: open Orbit Drive, even if the maker's launcher came up first -->
         <receiver
             android:name=".BootReceiver"

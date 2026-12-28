@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
         Hub.loadMain(web)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                Hub.jsMain("window.leaveApp&&leaveApp();window.openCC&&openCC(false)")
+                Hub.jsHome("window.leaveApp&&leaveApp();window.openCC&&openCC(false)")
             }
         })
         askPermissions()
@@ -198,19 +198,19 @@ class MainActivity : ComponentActivity() {
             if (appsJson == null || CarData.appsDirty) {
                 CarData.appsDirty = false
                 appsJson = CarData.apps(this)
-                Hub.jsMain("window.setApps&&setApps($appsJson)")
-            } else if (!appsSent) Hub.jsMain("window.setApps&&setApps($appsJson)")
+                Hub.jsHome("window.setApps&&setApps($appsJson)")
+            } else if (!appsSent) Hub.jsHome("window.setApps&&setApps($appsJson)")
             appsSent = true
             if (now - peopleAt > 5 * 60_000L || !peopleSent) {
                 peopleAt = now
                 peopleSent = true
                 val ppl = CarData.contacts(this)
-                if (ppl != "[]") Hub.jsMain("window.setContacts&&setContacts($ppl)")
+                if (ppl != "[]") Hub.jsHome("window.setContacts&&setContacts($ppl)")
             }
             if (now - callsAt > 30_000L) {
                 callsAt = now
                 val rec = CarData.recents(this)
-                if (rec != "[]") Hub.jsMain("window.setRecents&&setRecents($rec)")
+                if (rec != "[]") Hub.jsHome("window.setRecents&&setRecents($rec)")
             }
             Hub.lastNow?.let { Hub.jsMain("window.setNowPlaying&&setNowPlaying($it)") }
             val state = JSONObject()
@@ -296,17 +296,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        Hub.mainStarted = true
+        Hub.mainOn = true
     }
 
     override fun onResume() {
         super.onResume()
-        Hub.mainVisible = true
+        Hub.mainFront = true
+        Half.prepare(this)
         Hub.ownSettingsOpen = false
         hideBars()
         NavWindow.cameFront(this)
         // back from another app: the page puts the small navigation window up again
-        if (wasAway || NavWindow.gone) { wasAway = false; NavWindow.gone = false; NavWindow.prepare(this); Hub.jsMain("window.navWinLost&&navWinLost()") }
+        if (wasAway || NavWindow.gone) { wasAway = false; NavWindow.gone = false; NavWindow.prepare(this); Hub.jsHome("window.navWinLost&&navWinLost()") }
         OverlayService.hide()
         // Android sometimes forgets to start the music listener after an update or a crash: ask for it again
         if (MediaListener.enabled(this)) try {
@@ -338,7 +339,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         ui.removeCallbacks(setupRun)
-        Hub.mainVisible = false
+        Hub.mainFront = false
         super.onPause()
     }
 
@@ -346,11 +347,14 @@ class MainActivity : ComponentActivity() {
      *  Not over a settings screen Orbit opened, and not when the screen just went off. */
     override fun onStop() {
         super.onStop()
-        Hub.mainStarted = false
+        Hub.mainOn = false
         val awake = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive
         wasAway = true
         // the navigation app took the whole screen instead of its window: Orbit is already coming back
         if (NavWindow.stopped(this, awake)) return
+        // Orbit's half is there, or on its way: no bar over it
+        if (Hub.mainStarted) return
+        Half.resting = false
         if (Rules.barAllowed(Hub.ownSettingsOpen, awake, isFinishing || isChangingConfigurations)) OverlayService.show(this)
     }
 
@@ -365,15 +369,15 @@ class MainActivity : ComponentActivity() {
             intent?.removeExtra("go")
             if (ready) go(k) else pendingGo = k
         } else if (intent?.hasCategory(Intent.CATEGORY_HOME) == true && ready) {
-            Hub.jsMain("window.leaveApp&&leaveApp();window.openCC&&openCC(false)")
+            Hub.jsHome("window.leaveApp&&leaveApp();window.openCC&&openCC(false)")
         }
     }
 
     private fun go(k: String) {
-        Hub.jsMain("window.leaveApp&&leaveApp()")
+        Hub.jsHome("window.navHold&&navHold();window.leaveApp&&leaveApp()")
         if (k.isNotEmpty()) {
             ui.postDelayed({
-                Hub.jsMain("(function(){var o=APPS.find(function(a){return a.k===${JSONObject.quote(k)}});if(o)enter(o)})()")
+                Hub.jsHome("window.goTo&&goTo(${JSONObject.quote(k)})")
             }, 700)
         }
     }

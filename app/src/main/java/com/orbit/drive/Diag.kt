@@ -26,7 +26,8 @@ object Diag {
         add("המערכת של המכשיר", true, "אנדרואיד ${android.os.Build.VERSION.RELEASE}, SDK ${android.os.Build.VERSION.SDK_INT} · ${android.os.Build.DISPLAY}")
         add("חתימת המערכת", true, Takeover.signature(ctx))
         val nw = NavWindow.state(ctx)
-        add("Waze בחלון קטן", nw == "ready", when (nw) {
+        if (Half.on(ctx)) add("Waze בחצי מסך", nw == "ready", Half.report(ctx), if (nw == "access") "split-access" else "")
+        else add("Waze בחלון קטן", nw == "ready", when (nw) {
             "ready" -> NavWindow.report(ctx)
             "perm" -> "חסרות הרשאות מערכת (Orbit כמערכת של המכשיר)"
             "restart" -> "צריך להפעיל מחדש את המכשיר פעם אחת"

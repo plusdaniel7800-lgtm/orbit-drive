@@ -41,15 +41,15 @@ object NavWindow {
     private val lost = ArrayDeque<Long>()
     private val ui = Handler(Looper.getMainLooper())
 
-    private fun on(ctx: Context) = Prefs.get(ctx).getString("cfg_navWin", "true") != "false"
+    private fun on(ctx: Context) = Prefs.get(ctx).getString("cfg_navWin", "true") == "true"
 
     fun pkg(ctx: Context): String? = Launcher.packagesOf(Prefs.get(ctx).getString("navApp", "waze") ?: "waze")
         .firstOrNull { ctx.packageManager.getLaunchIntentForPackage(it) != null }
 
     private fun boot(ctx: Context) = try { Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, 0) } catch (e: Exception) { 0 }
 
-    /** What the page is told (navWin): ready, perm, restart, failed, none or off. */
-    fun state(ctx: Context): String = own(ctx).let { if (wayNow(ctx, it) != "") "ready" else it }
+    /** What the page is told (navWin): ready, perm, restart, failed, none or off; for half a screen see Half.state. */
+    fun state(ctx: Context): String = if (Half.on(ctx)) Half.state(ctx) else own(ctx).let { if (wayNow(ctx, it) != "") "ready" else it }
 
     private fun wayNow(ctx: Context, ownState: String = own(ctx)) = Prefs.get(ctx).let { Rules.navWay(ownState, it.getInt("navTwFails", 0), it.getBoolean("navTwWorked", false)) }
 
@@ -96,9 +96,10 @@ object NavWindow {
 
     /** The page's frame, as parts of the screen; all zero: take the window away. */
     fun show(x: Double, y: Double, w: Double, h: Double) {
-        if (w <= 0 || h <= 0) { close(); return }
         val a = Hub.activity?.get() ?: return
-        if (!Hub.mainStarted || Phone.reversing()) return
+        if (Half.on(a)) { if (w <= 0 || h <= 0) Half.cancel() else Half.enter(); return }
+        if (w <= 0 || h <= 0) { close(); return }
+        if (!Hub.mainOn || Phone.reversing()) return
         way = wayNow(a)
         if (way == "") return
         val v = a.window.decorView
@@ -139,7 +140,7 @@ object NavWindow {
     /** Eight seconds later Orbit is still on the screen: the unit really put it in a window. */
     private val settled = Runnable {
         val a = Hub.activity?.get()
-        if (up && a != null && Hub.mainStarted) Prefs.get(a).edit().putBoolean(if (way == "tw") "navTwWorked" else "navWinWorked", true).putInt(if (way == "tw") "navTwFails" else "navWinFails", 0).apply()
+        if (up && a != null && Hub.mainOn) Prefs.get(a).edit().putBoolean(if (way == "tw") "navTwWorked" else "navWinWorked", true).putInt(if (way == "tw") "navTwFails" else "navWinFails", 0).apply()
     }
 
     /** Topway's window has a place of its own: the page moves its frame there, and the car and the clock beside it. */
@@ -187,7 +188,7 @@ object NavWindow {
         if (!up) return
         left()
         val a = Hub.activity?.get() ?: return
-        if (Hub.mainStarted) front(a)
+        if (Hub.mainOn) front(a)
     }
 
     private fun front(a: Activity) = try { a.startActivity(Intent(a, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { Errors.add(a, "nav window: " + e.message) }

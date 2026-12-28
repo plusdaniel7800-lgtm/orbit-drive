@@ -9,35 +9,50 @@ import android.webkit.WebView
 import org.json.JSONObject
 import java.lang.ref.WeakReference
 
-/** Shared state: the two web views (home screen and the bar over other apps) and the latest car data. */
+/** Shared state: the web views (home screen, the bar over other apps, the half beside Waze) and the latest car data. */
 object Hub {
     var main: WebView? = null
     var overlay: WebView? = null
+    var half: WebView? = null
     var activity: WeakReference<Activity>? = null
     var lastSpeed = 0.0
     var lastNow: String? = null
     var lastLoc: Location? = null
-    var mainVisible = false
+    /** The home screen is in front and can be touched. */
+    var mainFront = false
+    /** The home screen is on the display; halfOn: Orbit's half beside the navigation app is. */
+    @Volatile var mainOn = false
+    @Volatile var halfOn = false
+    val mainVisible get() = mainFront || halfOn
     /** Orbit itself opened a settings screen (Wi-Fi, Bluetooth, approvals): no bar over it. */
     @Volatile var ownSettingsOpen = false
         set(v) { field = v; if (v) ownSettingsAt = android.os.SystemClock.elapsedRealtime() }
     private var ownSettingsAt = 0L
     /** How long ago that was; -1 when none is open. */
     fun settingsAge(): Long = if (ownSettingsOpen) android.os.SystemClock.elapsedRealtime() - ownSettingsAt else -1L
-    /** Orbit's own screen is in front (also under a small system question). */
-    @Volatile var mainStarted = false
+    /** Orbit has the display: its home screen (also under a small system question), its half, or it is dividing the screen right now. */
+    val mainStarted get() = mainOn || halfOn || Half.entering
     private val ui = Handler(Looper.getMainLooper())
 
-    /** Runs JavaScript in both screens. */
+    /** Runs JavaScript in all screens. */
     fun js(code: String) {
         ui.post {
             main?.evaluateJavascript(code, null)
             overlay?.evaluateJavascript(code, null)
+            half?.evaluateJavascript(code, null)
         }
     }
 
-    /** Runs JavaScript on the home screen only. */
+    /** Runs JavaScript on the home screen and on Orbit's half beside the navigation app. */
     fun jsMain(code: String) {
+        ui.post {
+            main?.evaluateJavascript(code, null)
+            half?.evaluateJavascript(code, null)
+        }
+    }
+
+    /** Runs JavaScript on the full home screen only. */
+    fun jsHome(code: String) {
         ui.post { main?.evaluateJavascript(code, null) }
     }
 
