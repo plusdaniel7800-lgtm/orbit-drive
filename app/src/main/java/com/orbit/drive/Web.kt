@@ -75,6 +75,9 @@ object Web {
                 } else if (Hub.overlay === view) {
                     Hub.overlay = null
                     OverlayService.restart()
+                } else if (Hub.half === view) {
+                    Hub.half = null
+                    HalfActivity.inst?.finishAndRemoveTask()
                 }
                 (view.parent as? android.view.ViewGroup)?.removeView(view)
                 view.destroy()
