@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="split_service">מחלק את המסך בין Waze לבין Orbit Drive. לא קורא את מה שמוצג על המסך.</string>
+</resources>
