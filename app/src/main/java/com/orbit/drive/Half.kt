@@ -22,8 +22,6 @@ object Half {
     /** Orbit itself is giving up the split, to open something on the whole screen. */
     var leaving = false
         private set
-    /** The user pulled the divider away: no new split until something else was in front. */
-    var resting = false
     private var token = 0
     /** A split may still be there from before: asking for one again would end it. */
     private var maybeSplit = false
@@ -60,9 +58,10 @@ object Half {
     /** The user chose half a screen, or something else, in the settings. */
     fun switched(ctx: Context, on: Boolean) {
         lost.clear()
-        resting = false
         if (!on) {
-            try { SplitService.inst?.disableSelf() } catch (e: Exception) { Errors.add(ctx, "half: " + e.message) }
+            // ending the split needs the service too: it goes off a moment later
+            full(ctx)
+            ui.postDelayed({ if (!on(ctx)) try { SplitService.inst?.disableSelf() } catch (e: Exception) { Errors.add(ctx, "half: " + e.message) } }, 1500)
             return
         }
         Prefs.get(ctx).edit().putInt("halfFails", 0).apply()
@@ -71,6 +70,17 @@ object Half {
             Hub.toast("במסך שנפתח: בחר ברשימה את Orbit Drive והפעל אותו")
             ui.postDelayed({ if (Hub.mainVisible) approve(ctx) }, 2200)
         }
+    }
+
+    /** The button on the screen: divided with the navigation app, or Orbit on the whole screen. The page asks for the split itself. */
+    fun choose(ctx: Context, split: Boolean) {
+        lost.clear()
+        if (split) Prefs.get(ctx).edit().putInt("halfFails", 0).apply() else full(ctx)
+    }
+
+    private fun full(ctx: Context) {
+        val a = ctx.applicationContext
+        if (entering) cancel() else if (up()) out { front(a) }
     }
 
     fun approve(ctx: Context): Boolean = Launcher.settings(ctx, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -82,7 +92,7 @@ object Half {
 
     fun enter() {
         val a = Hub.activity?.get()?.applicationContext ?: return
-        if (entering || up() || resting || !Hub.mainOn || Phone.reversing() || state(a) != "ready" || !Rules.mayReturn(lost, SystemClock.elapsedRealtime())) return
+        if (entering || up() || !Hub.mainOn || Phone.reversing() || state(a) != "ready" || !Rules.mayReturn(lost, SystemClock.elapsedRealtime())) return
         token++
         entering = true
         steps.setLength(0)
@@ -226,20 +236,27 @@ object Half {
         ui.postDelayed({ leaving = false }, 2500)
     }
 
-    /** Orbit's half fills the screen: the divider was pulled away, or the navigation app closed. The full home screen belongs there. */
+    /**
+     * Orbit's half fills the screen without the button being pressed: the divider was pulled away, or the navigation app closed. The home screen
+     * comes and divides the screen again; three times within a minute, and it rests (Rules.mayReturn) until the button is pressed.
+     */
     fun alone(ctx: Context) {
         if (entering || leaving) return
         maybeSplit = false
-        resting = true
+        lose()
         front(ctx.applicationContext)
+    }
+
+    private fun lose() {
+        lost.addLast(SystemClock.elapsedRealtime())
+        while (lost.size > 3) lost.removeFirst()
     }
 
     /** Orbit's half went away. Three times right after it came: the unit does not want it, so there is a pause. */
     fun gone() {
         val now = SystemClock.elapsedRealtime()
         if (entering || leaving || now - since > 10_000L) return
-        lost.addLast(now)
-        while (lost.size > 3) lost.removeFirst()
+        lose()
     }
 
     fun report(ctx: Context): String {

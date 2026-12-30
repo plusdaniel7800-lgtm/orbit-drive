@@ -49,5 +49,9 @@ class Bridge(ctx: Context) {
     /** The page for handing contacts over from the phone by Wi-Fi: open ("on") or closed. */
     @JavascriptInterface fun shareContacts(on: Boolean) { Thread { if (on) ContactShare.start(app) else ContactShare.stop() }.start() }
     /** Opens the file picker for a contacts file (.vcf). */
-    @JavascriptInterface fun pickContacts() { ui.post { (Hub.activity?.get() as? MainActivity)?.pickContacts() } }
+    @JavascriptInterface fun pickContacts() { ui.post {
+        val pick = { (Hub.activity?.get() as? MainActivity)?.pickContacts(); Unit }
+        // the picker belongs to the full home screen: from the half, that one comes first
+        if (Half.up()) { Launcher.home(app, "tel"); ui.postDelayed(pick, 1300) } else pick()
+    } }
 }

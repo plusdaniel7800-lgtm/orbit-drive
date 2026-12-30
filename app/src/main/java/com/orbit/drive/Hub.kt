@@ -56,6 +56,11 @@ object Hub {
         ui.post { main?.evaluateJavascript(code, null) }
     }
 
+    /** Runs JavaScript on Orbit's half beside the navigation app only. */
+    fun jsHalf(code: String) {
+        ui.post { half?.evaluateJavascript(code, null) }
+    }
+
     fun toast(msg: String) = jsMain("window.toast&&toast(${JSONObject.quote(msg)})")
 
     fun reload() {

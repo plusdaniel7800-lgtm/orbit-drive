@@ -351,6 +351,29 @@ canvas{display:block}
 .half{overflow:visible!important}.half #navp,.half #cch,.half #demofast{display:none!important}
 .half .bg,.half.nw .bg{left:-1600px;right:-1600px;top:-900px;bottom:-900px;background:radial-gradient(420px 240px at calc(50% + 310px) 50%,#3a3f49,transparent 74%),#0f1115}.half.nw.day .bg{background:radial-gradient(420px 240px at calc(50% + 310px) 50%,#fff,transparent 74%),#eceef2}
 .half #shelf{left:660px;right:40px;padding:0 10px}.half .app{gap:6px}.half .app svg{width:36px;height:36px}.half .lab{font-size:15px}
+/* the cover of the song that plays */
+#sa{display:none;border-radius:18px;background-size:cover;background-position:center;flex:none}.cov #sa{display:block}
+.cov:not(.nw) .card{padding-right:114px;text-align:right}.cov:not(.nw) #sa{position:absolute;right:0;top:2px;width:98px;height:98px}.cov:not(.nw) .card .bar{margin:10px 0 0;width:100%}
+.en.cov:not(.nw) .card{padding:0 0 0 114px;text-align:left}.en.cov:not(.nw) #sa{right:auto;left:0}
+.nw #sa{width:78px;height:78px}
+/* one touch: the screen divided with Waze, or Orbit on all of it */
+.quick #split{width:auto;padding:0 20px;border-radius:32px;display:flex;align-items:center;gap:10px;font-size:19px;color:rgb(var(--t));background:rgba(var(--w),.09);white-space:nowrap}#split svg{color:rgb(var(--k))}#split b{font-weight:400}
+.quick{flex-wrap:wrap;justify-content:flex-end;width:190px;row-gap:8px}.nw .quick{flex-wrap:nowrap;width:auto}.nw:not(.half) #split,#split.no{display:none}
+/* Orbit's own screens open inside the half: the screen stays divided */
+.half .k-nav{display:none}.half.nw .quick{top:152px}.half.nw .wx{top:166px}
+.half #app{left:642px;right:22px;transform-origin:50% 50%!important}.half #app.in,.half #cc.on{box-shadow:0 0 0 2000px var(--sf)}.half #app,.half #cc{background:var(--sf)!important}
+.half #setp h1,.half #musp h1,.half #scrp h1{font-size:32px;top:34px;right:190px!important}.half.en #setp h1,.half.en #musp h1,.half.en #scrp h1{right:auto!important;left:24px!important}
+.half .sn{left:12px!important;right:12px!important;width:auto;top:100px;bottom:auto;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.half .sn button{height:66px;padding:0 2px;flex-direction:column;justify-content:center;gap:4px;font-size:14px;white-space:nowrap}
+.half .sc{left:10px!important;right:10px!important;top:250px;bottom:14px}.half .sg{grid-template-columns:1fr}.half .swk{gap:6px}
+.half #musp .mo{left:50%;right:auto;top:98px;width:250px;height:250px;margin-left:-125px;border-radius:32px}.half .mo svg{left:25%;top:25%;width:50%;height:50%}
+.half .mi{left:36px!important;right:36px!important;width:auto;top:362px}.half .mi .chip,.half .mi .q{display:none}.half .mi h2{font-size:30px;margin:0 0 2px;-webkit-line-clamp:1}.half .mi .ar{font-size:20px;-webkit-line-clamp:1}.half .mc{margin:10px 0 14px}.half .mtime{margin-bottom:12px}
+.half .pn{left:14px!important;right:14px!important;width:auto;top:100px;bottom:16px}.half .oc{display:none}
+.half.keys .pn{bottom:auto;height:226px}.half.keys .pn .num{height:62px;font-size:36px}.half.keys .kx{position:absolute;left:14px;top:12px;margin:0}.half.keys .oc{display:block;left:14px;right:14px;width:auto;top:338px;height:auto}.half .kpd{grid-template-columns:repeat(3,150px);gap:8px 14px}.half .dk{width:150px;height:66px;border-radius:33px}.half .dk b{font-size:30px;line-height:32px}.half .dk small{font-size:11px}.half .kpd .call{width:150px;height:66px;border-radius:33px}.half .kpd .call svg{width:34px;height:34px}
+#tm{white-space:nowrap}#tm small{font-size:.28em;font-weight:400;letter-spacing:0}.half.nw #app.in.fresh #scrp>.rd{animation-name:fin!important}.half .rd{left:168px;right:auto;top:88px;transform:scale(.4667);transform-origin:0 0}.half #scrp .mi{top:372px}.half #scrp .mi h2,.half #scrp .mi .ar,.half .rdi{display:none}.half .pr{gap:8px;margin-top:0}.half .pr button{height:64px}
+.half .af{left:14px!important;right:14px!important;top:100px}.half .af button{flex:1}.half .ag{left:14px;right:14px;top:160px;bottom:14px;grid-template-columns:repeat(4,1fr)}.half .ag span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.half .ag button{min-width:0}
+.half #cc{left:642px;right:22px;padding:20px 14px}.half .ct{grid-template-columns:repeat(4,1fr);gap:10px}.half .ct button{height:112px;padding:12px;min-width:0}.half .ct button b{font-size:15px}.half .ct button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.half .ct button div{max-width:100%;min-width:0}.half .cs,.half .cc3{gap:10px;margin-top:10px}.half #cc .big{height:78px}.half #cc .big b{padding:0 18px;font-size:18px}
+.half .cc3>div{padding:14px 16px;min-height:0;min-width:0}.half .cc3 .row{gap:4px 18px;flex-wrap:wrap}.half .cc3 .row div b{font-size:24px}.half .cc3 .row div b[style]{font-size:15px!important}
+.half #toast{max-width:590px}
 .half #car{transition:transform .5s}.half.nw.egg #car{transform:translate(0,30px) scale(1.3)}.half #pick{right:44px}
 </style>
 </head>
@@ -362,12 +385,12 @@ canvas{display:block}
   <div class="hello" aria-live="polite"><b id="h1"></b><span id="h2"></span></div>
   <div class="spd"><div class="sv"><b id="sp">0</b><span id="unit">קמ״ש</span><i id="gps">GPS</i></div></div>
   <div class="wx"><b>18°</b> <span id="wxt">בהיר</span></div>
-  <div class="card"><div class="w"><div class="n" id="sn"></div><div class="r" id="sr"></div><div class="bar"><i id="pb"></i></div></div>
+  <div class="card"><i id="sa"></i><div class="w"><div class="n" id="sn"></div><div class="r" id="sr"></div><div class="bar"><i id="pb"></i></div></div>
     <div class="ctl"><button id="pv" aria-label="השיר הקודם"><svg viewBox="0 0 24 24"><path d="M6 5h2.500v14H6zM19 5v14L9 12z"/></svg></button><button id="pl" aria-label="נגן או השהה"><svg viewBox="0 0 24 24"><path id="pi"/></svg></button><button id="nx" aria-label="השיר הבא"><svg viewBox="0 0 24 24"><path d="M15.500 5H18v14h-2.500zM5 5v14l10-7z"/></svg></button></div></div>
   <div id="car"><canvas id="cv" role="img" aria-label="הרכב, אפשר לסובב באצבע"></canvas></div>
   <canvas id="g1" width="1280" height="720"></canvas>
   <div class="sys"><div id="sysl"><button class="txt" id="lg"></button><button class="txt" id="re">הפעלה מחדש</button><button class="txt" id="drv" aria-pressed="false">מצב נסיעה</button></div></div>
-  <div class="quick"><button id="tint"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2.2-1 2-2.2-.3-1.500.500-2.800 2-2.800h2a3 3 0 0 0 3-3C21 7 17 3 12 3z"/><circle cx="7.500" cy="12" r=".9"/><circle cx="10" cy="7.800" r=".9"/><circle cx="14.800" cy="7.800" r=".9"/></svg><b></b></button><button id="sunmoon"></button></div>
+  <div class="quick"><button id="tint"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2.2-1 2-2.2-.3-1.500.500-2.800 2-2.800h2a3 3 0 0 0 3-3C21 7 17 3 12 3z"/><circle cx="7.500" cy="12" r=".9"/><circle cx="10" cy="7.800" r=".9"/><circle cx="14.800" cy="7.800" r=".9"/></svg><b></b></button><button id="sunmoon"></button><button id="split"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path/></svg><b></b></button></div>
   <div id="navp"></div><div id="shelf"></div>
   <div id="pick" role="dialog"><h3><span id="pkt"></span></h3><div class="dots" id="dots"></div><label id="pkh"></label><div class="sl" id="hue"><b></b></div><label id="pks"></label><div class="sl" id="sat"><b></b></div><div class="row"><button id="pkok"></button></div></div>
   <div id="night"></div>
@@ -660,9 +683,9 @@ paint();
 
 /* ---------- demo data: speed and music (the Android app replaces these) ---------- */
 let drive=false,speed=0,sweep=0,play=true,pos=.3,song=0;
-let NOW=null;window.setNowPlaying=n=>{if(n&&typeof n==='object'){n=Object.assign({},n);for(const k of['title','artist','app'])if(k in n)n[k]=clean(n[k]);if('art' in n)n.art=imgOk(n.art);if(Array.isArray(n.queue))n.queue=n.queue.slice(0,5).map(q=>({id:+q.id||0,title:clean(q.title),artist:clean(q.artist)}));else delete n.queue;for(const k of['dur','pos'])if(k in n&&!isFinite(+n[k]))delete n[k]}else if(n)n=null;if(!n){NOW=null;play=false;pos=0;music();if(cur&&cur.k==='mus')buildMusic();if($('ext').classList.contains('on'))buildDock();return}if(n&&n.generic){if(!n.playing&&!(NOW&&NOW.generic)){play=false;music();return}n=Object.assign({},n,{title:clean(n.device)||tx(['מוזיקה מהטלפון','Music from your phone']),artist:tx(['מתנגן דרך בלוטות\'','Playing over Bluetooth'])})}if(n&&!String(n.title||'').trim()){NOW=null;play=!!n.playing;music();return}const same=NOW&&n&&NOW.title===n.title&&NOW.artist===n.artist;if(same&&!n.art&&NOW.art)n.art=NOW.art;NOW=n;if(seeking)return;if(typeof n.playing==='boolean')play=n.playing;if(n.pos!=null&&n.dur)pos=n.pos/n.dur;else if(host&&!n.dur)pos=0;music();if(cur&&cur.k==='mus'&&!same)buildMusic();if($('ext').classList.contains('on')&&!same)buildDock()};
+let NOW=null;window.setNowPlaying=n=>{if(n&&typeof n==='object'){n=Object.assign({},n);for(const k of['title','artist','app'])if(k in n)n[k]=clean(n[k]);if('art' in n)n.art=imgOk(n.art);if(Array.isArray(n.queue))n.queue=n.queue.slice(0,5).map(q=>({id:+q.id||0,title:clean(q.title),artist:clean(q.artist)}));else delete n.queue;for(const k of['dur','pos'])if(k in n&&!isFinite(+n[k]))delete n[k]}else if(n)n=null;if(!n){NOW=null;play=false;pos=0;music();if(cur&&cur.k==='mus')buildMusic();if($('ext').classList.contains('on'))buildDock();return}if(n&&n.generic){if(!n.playing&&!(NOW&&NOW.generic)){play=false;music();return}n=Object.assign({},n,{title:clean(n.device)||tx(['מוזיקה מהטלפון','Music from your phone']),artist:tx(['מתנגן דרך בלוטות\'','Playing over Bluetooth'])})}if(n&&!String(n.title||'').trim()){NOW=null;play=!!n.playing;music();return}const same=NOW&&n&&NOW.title===n.title&&NOW.artist===n.artist;if(same&&!n.art&&NOW.art)n.art=NOW.art;const fresh=!same||(n.art||'')!==(NOW.art||'');NOW=n;if(seeking)return;if(typeof n.playing==='boolean')play=n.playing;if(n.pos!=null&&n.dur)pos=n.pos/n.dur;else if(host&&!n.dur)pos=0;music();if(cur&&cur.k==='mus'&&fresh)buildMusic();if($('ext').classList.contains('on')&&fresh)buildDock()};
 function tx(a){return a[lang==='he'?0:1]}
-function music(){const S2=T().songs,idle=host&&!NOW;$('sn').textContent=NOW?NOW.title:idle?tx(['לא מתנגן כרגע','Nothing playing']):S2[song][0];$('sr').textContent=NOW?NOW.artist:idle?tx(['לחץ כדי לבחור מוזיקה','Tap to choose music']):S2[song][1];$('pi').setAttribute('d',play?'M7 5h3.500v14H7zM13.500 5H17v14h-3.500z':'M8 5v14l11-7z')}music();
+let covWas='';function music(){const cv=NOW&&NOW.art||'';if(cv!==covWas){covWas=cv;ui.classList.toggle('cov',!!cv);$('sa').style.backgroundImage=cv?`url(${cv})`:''}const S2=T().songs,idle=host&&!NOW;$('sn').textContent=NOW?NOW.title:idle?tx(['לא מתנגן כרגע','Nothing playing']):S2[song][0];$('sr').textContent=NOW?NOW.artist:idle?tx(['לחץ כדי לבחור מוזיקה','Tap to choose music']):S2[song][1];$('pi').setAttribute('d',play?'M7 5h3.500v14H7zM13.500 5H17v14h-3.500z':'M8 5v14l11-7z')}music();
 $('pl').onclick=()=>{play=!play;if(host&&host.media)host.media(play?'play':'pause');music()};$('nx').onclick=()=>{if(host&&host.media)return host.media('next');song=(song+1)%3;pos=0;music()};$('pv').onclick=()=>{if(host&&host.media)return host.media('prev');song=(song+2)%3;pos=0;music()};
 /* ---------- speed: detected automatically. Priority: the car app (window.setSpeed, from GPS or the car's own data) -> phone/tablet GPS -> ?demo ---------- */
 const live={kmh:0,at:0,src:''},demo=Q.has('demo');
@@ -770,7 +793,7 @@ function sunTimes(d){const la=isFinite(live.lat)?+live.lat:32.08,lo=isFinite(liv
 function wantDay(){if(cfg.theme!=='auto')return cfg.theme==='day';const d=now(),h=d.getHours()+d.getMinutes()/60,[a,b]=sunTimes(d);return h>=a&&h<b}
 function applyTheme(){const day=wantDay();if(day!==DAY||!applyTheme.on){applyTheme.on=true;DAY=day;ui.classList.toggle('day',day);if(!DOCK)document.body.style.background=day?'#eceef2':'#0b0c0f';paint();if(cur&&cur.k==='set')buildSet()}$('sunmoon').innerHTML=svg(day?'moon':'sun');$('sunmoon').setAttribute('aria-label',tr(day?['מעבר למצב לילה','Night look']:['מעבר למצב בוקר','Day look']))}
 function setTheme(v){cfg.theme=v;saveCfg();hostSet('theme',v);applyTheme();tick()}
-function tick(){const d=now();let c24=true;try{c24=cfg.clock24!==false;applyTheme()}catch(e){}$('tm').textContent=d.toLocaleTimeString(T().locale,{hour:'2-digit',minute:'2-digit',hour12:!c24});$('dt').textContent=d.toLocaleDateString(T().locale,{weekday:'long',day:'numeric',month:'long'});$('night').classList.toggle('on',!still&&!DAY&&(d.getHours()>=21||d.getHours()<5))}tick();setInterval(tick,5000);
+function tick(){const d=now();let c24=true;try{c24=cfg.clock24!==false;applyTheme()}catch(e){}$('tm').innerHTML=d.toLocaleTimeString(T().locale,{hour:'2-digit',minute:'2-digit',hour12:!c24}).replace(/^(\D*)(\d+:\d+)\s*(\D*)$/,(m,p,h,q)=>(p||q)?h+'<small> '+(p||q)+'</small>':h);$('dt').textContent=d.toLocaleDateString(T().locale,{weekday:'long',day:'numeric',month:'long'});$('night').classList.toggle('on',!still&&!DAY&&(d.getHours()>=21||d.getHours()<5))}tick();setInterval(tick,5000);
 function greeting(d,L=T()){const h=d.getHours(),[g,w]=L.greet[h>=5&&h<12?0:h>=12&&h<17?1:h>=17&&h<22?2:3];return{g,date:L.today+d.toLocaleDateString(L.locale,{weekday:'long',month:'long',day:'numeric'}),w}}
 let voices=[];const sy=window.speechSynthesis;if(sy){const f=()=>{voices=sy.getVoices()};f();sy.onvoiceschanged=f}
 /* the greeting is always spoken in English, by a warm, friendly female voice when the device has one */
@@ -789,7 +812,7 @@ function applyLang(){const L=T();document.documentElement.lang=lang;ui.classList
   APPS.forEach(o=>{o.t=L.apps[o.k];o.e.lastElementChild.textContent=o.t;o.e.setAttribute('aria-label',o.t)});
   $('unit').textContent=L.unit;$('wxt').textContent=WX?tr(wxName(WX.code)):L.wx;$('re').textContent=L.re;$('drv').textContent=L.drv;$('back').textContent=L.back;$('lg').textContent=L.other;
   $('pv').setAttribute('aria-label',L.prev);$('pl').setAttribute('aria-label',L.play);$('nx').setAttribute('aria-label',L.next);$('cv').setAttribute('aria-label',L.carLabel);
-  for(const b of $('dots').children)b.setAttribute('aria-label',L.color+(b.dataset.r==='custom'?L.custom:RINGS[b.dataset.r][2]));[$('pkt').textContent,$('pkh').textContent,$('pks').textContent,$('pkok').textContent]=L.pick;$('tint').lastChild.textContent=tr(['צבע','Colour']);
+  for(const b of $('dots').children)b.setAttribute('aria-label',L.color+(b.dataset.r==='custom'?L.custom:RINGS[b.dataset.r][2]));[$('pkt').textContent,$('pkh').textContent,$('pks').textContent,$('pkok').textContent]=L.pick;$('tint').lastChild.textContent=tr(['צבע','Colour']);splitBtn();
   music();tick();const m=greeting(now());$('h1').textContent=m.g;$('h2').textContent=m.date+'. '+m.w+'.';if(cur&&cur.k==='set')buildSet();if(cur&&cur.k==='mus')buildMusic();if(cur&&SCR[cur.k])SCR[cur.k]();if($('ext').classList.contains('on'))buildDock();if($('cc').classList.contains('on'))buildCC()}
 $('lg').onclick=()=>{lang=lang==='he'?'en':'he';try{localStorage.lang=lang}catch(e){}if(sy)sy.cancel();applyLang();if(host&&host.lang)host.lang(lang)};
 for(const ev of['selectstart','contextmenu','dragstart'])addEventListener(ev,e=>e.preventDefault());
@@ -799,7 +822,7 @@ window.setLang=l=>{if(l in TXT){lang=l;applyLang()}};
 /* ---------- entering / leaving an app: each sketch has its own move ---------- */
 
 /* ---------- settings ---------- */
-const cfg={bright:100,theme:'night',navWin:true,vol:60,navvol:70,greet:true,wifi:true,bt:true,src:'auto',thr:8,upd:true,
+const cfg={bright:100,theme:'night',navWin:true,split:true,vol:60,navvol:70,greet:true,wifi:true,bt:true,src:'auto',thr:8,upd:true,
   nightBr:45,dockPct:100,dockLift:52,clock24:true,zoom:100,ox:0,oy:0,fx:true,anim:'full',saver:'clock',saverMin:5,units:'kmh',
   eqp:'flat',eq:[0,0,0,0,0,0,0,0,0,0],bass:0,treble:0,loud:true,sub:4,bal:[-.5,-.4],focus:'driver',sdv:2,startVol:35,duck:true,beep:false,
   hot:false,data:true,mirror:'auto',autoBt:true,
@@ -1038,7 +1061,7 @@ function sharePanel(ls){const L=SHARE;
   ls.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>host.open(b.dataset.h));const ag=ls.querySelector('[data-again]');if(ag)ag.onclick=shareOn;ls.querySelector('[data-close]').onclick=()=>{shareOff();buildPhone()}}
 /* what the car app is allowed to see (sent by the app); in the car no demo data is ever shown */
 window.onTakeover=(s,m)=>{const t=$('toast');toast(clean(m));clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),s==='wait'?60000:9000)};
-let HS={};window.setHostState=o=>{const was=HS.takeover,wn=HS.navWin;HS=o||{};if(cur&&cur.k==='set'&&(cat==='sys'&&was!==HS.takeover||cat==='disp'&&wn!==HS.navWin))buildSet();if(cur&&cur.k==='tel')buildPhone();if(cur&&cur.k==='mus')buildMusic();music();navSync()};
+let HS={};window.setHostState=o=>{const was=HS.takeover,wn=HS.navWin;HS=o||{};if(cur&&cur.k==='set'&&(cat==='sys'&&was!==HS.takeover||cat==='disp'&&wn!==HS.navWin))buildSet();splitBtn();if(cur&&cur.k==='tel')buildPhone();if(cur&&cur.k==='mus')buildMusic();music();navSync()};
 if(host){PPL=[];REC=[];play=false;pos=0}
 const pnm=i=>(PPL[i]||['',''])[lang==='he'?0:1]||'';
 if(host)ui.classList.add('unit');
@@ -1048,7 +1071,7 @@ function callTo(i,num){const n=i!=null?PPL[i][2]:num;if(!n)return;if(host&&host.
 function showCall(name,num){const p=$('scrp');let c=p.querySelector('.calling');if(c)c.remove();c=document.createElement('div');c.className='calling';c.innerHTML=`<div class="pulse"></div><div class="av avb">${/\d/.test(name[0])?svg('call'):name[0]}</div><b>${name}</b><span style="direction:ltr">${num}</span><em>${tr(['מתקשר…','Calling…'])}</em><button class="hang">${svg('call')}</button>`;p.append(c);
   c.querySelector('.hang').onclick=()=>{c.classList.add('out');setTimeout(()=>c.remove(),300)}}
 function matches(q){const d=q.replace(/\D/g,'');if(!d)return[];return PPL.map((x,i)=>i).filter(i=>{const n=PPL[i][2].replace(/\D/g,'');if(n.includes(d))return true;const nm=(PPL[i][0]+' '+PPL[i][1]).toLowerCase().split(' ');return nm.some(w=>[...d].every((ch,k)=>w[k]&&(T9[ch]||'').includes(w[k])))}).slice(0,5)}
-function buildPhone(){const p=$('scrp'),L=lang==='he';let favI=PPL.map((x,i)=>i).filter(i=>PPL[i][3]).slice(0,6);if(!favI.length)favI=[...new Set(REC.map(r=>r[0]))].slice(0,6);let orb='';
+function buildPhone(){const p=$('scrp'),L=lang==='he';ui.classList.toggle('keys',ptab==='key');let favI=PPL.map((x,i)=>i).filter(i=>PPL[i][3]).slice(0,6);if(!favI.length)favI=[...new Set(REC.map(r=>r[0]))].slice(0,6);let orb='';
   if(ptab==='key')orb='<div class="kpd">'+[['1',''],['2','ABC'],['3','DEF'],['4','GHI'],['5','JKL'],['6','MNO'],['7','PQRS'],['8','TUV'],['9','WXYZ'],['*',''],['0','+'],['#','']].map(([d,l])=>`<button class="dk" data-d="${d}"><b>${d}</b><small>${l||'&nbsp;'}</small></button>`).join('')+`<button class="call" data-call aria-label="${tr(['חיוג','Call'])}">${svg('call')}</button></div>`;
   else orb=`<div class="st">${svg('call')}<div>${host?`<b>${HS.phone||tr(['טלפון','Phone'])}</b><span>${HS.phone?tr(['מחובר בבלוטות׳','Connected by Bluetooth']):tr(['דרך הבלוטות׳ של המכשיר','Through the unit\'s Bluetooth'])}</span>`:`<b>iPhone</b><span>${tr(['מחובר בבלוטות׳','Connected by Bluetooth'])}</span>`}</div></div><div class="fv">`+favI.map(i=>`<button class="fav" data-i="${i}"><div class="av" style="background:${avc(i)}">${pnm(i)[0]}</div><span>${pnm(i)}</span></button>`).join('')+'</div>';
   p.innerHTML=hdr(['טלפון','Phone'])+`<div class="oc">${orb}</div>
@@ -1153,7 +1176,7 @@ Object.assign(SV,{wifi:'<path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0
 if(!('dnd' in cfg))cfg.dnd=false;
 function buildCC(){const c=$('cc'),L=lang==='he';c.className=(c.classList.contains('on')?'on ':'')+(L?'':'en');const d=now();
   const tiles=[['wifi','wifi',['Wi‑Fi','Wi‑Fi'],host?[clean(HS.wifiName),clean(HS.wifiName)]:['iPhone','iPhone']],['bt','bt',['בלוטות׳','Bluetooth'],host?[clean(HS.btName),clean(HS.btName)]:['iPhone','iPhone']],['dnd','dnd',['נא לא להפריע','Do not disturb'],['רק שיחות חשובות','Important calls only']],['theme',DAY?'sun':'moon',DAY?['מצב בוקר','Day look']:['מצב לילה','Night look'],cfg.theme==='auto'?['אוטומטי','Auto']:['לחיצה מחליפה','Tap to change']],['navWin','map',['Waze במסך הראשי','Waze on home'],['','']],['hot','hot',['נקודה חמה','Hotspot'],['','']],['valet','valet',['מצב ולט','Valet mode'],['מסתיר נתונים אישיים','Hides personal data']]];
-  const pv=k=>k==='theme'?!DAY:k==='navWin'?navWinOn():host&&k==='wifi'?!!HS.wifiOn:host&&k==='bt'?!!HS.btOn:!!cfg[k];
+  const pv=k=>k==='theme'?!DAY:k==='navWin'?navWinOn()&&(!navHalf()||cfg.split):host&&k==='wifi'?!!HS.wifiOn:host&&k==='bt'?!!HS.btOn:!!cfg[k];
   const mins=lastTrip?Math.round(lastTrip.t/60):0,ago=park?Math.round((Date.now()-park.at)/60000):0;
   c.innerHTML=`<h3>${d.toLocaleTimeString(T().locale,{hour:'2-digit',minute:'2-digit',hour12:!cfg.clock24})}<span>${d.toLocaleDateString(T().locale,{weekday:'long',day:'numeric',month:'long'})}</span></h3>
    <div class="ct">${tiles.map(([k,ic,t,u])=>`<button data-k="${k}" aria-pressed="${pv(k)}">${svg(ic)}<div><b>${tr(t)}</b><span>${tr(u)||(pv(k)?tr(['פעיל','On']):tr(['כבוי','Off']))}</span></div></button>`).join('')}</div>
@@ -1161,12 +1184,12 @@ function buildCC(){const c=$('cc'),L=lang==='he';c.className=(c.classList.contai
    <div class="cc3"><div><h4>${tr(['הנסיעה האחרונה','LAST TRIP'])}</h4>${lastTrip?`<div class="row"><div><b>${lastTrip.km.toFixed(1)}</b><span>${tr(['ק״מ','km'])}</span></div><div><b>${mins}</b><span>${tr(['דקות','min'])}</span></div><div><b>${Math.round(lastTrip.avg)}</b><span>${tr(['ממוצע קמ״ש','avg km/h'])}</span></div><div><b>${Math.round(lastTrip.max)}</b><span>${tr(['מקסימום','top speed'])}</span></div></div>`:`<span style="color:#8d939d">${tr(['הסיכום יופיע כאן אחרי הנסיעה הראשונה','Appears here after your first drive'])}</span>`}</div>
     <div><h4>${tr(['איפה חניתי','WHERE I PARKED'])}</h4>${park?`<div class="row"><div><b>${ago<60?ago:Math.round(ago/60)}</b><span>${ago<60?tr(['דקות','min ago']):tr(['שעות','hours ago'])}</span></div><div><b style="font-size:20px;direction:ltr">${park.lat?park.lat.toFixed(4)+', '+park.lon.toFixed(4):'—'}</b><span>${tr(['נשמר אוטומטית כשעצרת','Saved when you stopped'])}</span></div></div><button class="bt2" id="ccnav">${tr(['נווט לרכב','Navigate to car'])}</button>`:`<span style="color:#8d939d">${tr(['המיקום נשמר לבד בסוף כל נסיעה','Saved automatically at the end of each drive'])}</span>`}</div></div>
    <div id="ccx"></div>`;
-  c.querySelectorAll('.ct button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='theme')setTheme(DAY?'night':'day');else if(k==='navWin')navSet(navWinOn()?false:'half');else{cfg[k]=!cfg[k];saveCfg();hostSet(k,cfg[k])}buildCC()});
+  c.querySelectorAll('.ct button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='theme')setTheme(DAY?'night':'day');else if(k==='navWin'){if(HALF||navHalf()){openCC(false);splitSet(HALF?false:!cfg.split);return}navSet(navWinOn()?false:'half')}else{cfg[k]=!cfg[k];saveCfg();hostSet(k,cfg[k])}buildCC()});
   c.querySelectorAll('.big').forEach(el=>{const k=el.dataset.s,show=()=>{const v=cfg[k],f=el.querySelector('s');f.style.cssText=L?`right:0;width:${v}%`:`left:0;width:${v}%`;el.querySelector('i').textContent=v+'%'};show();
     el.addEventListener('pointerdown',e=>{e.stopPropagation();el.setPointerCapture(e.pointerId);const go=ev=>{const r=el.getBoundingClientRect();let x=(ev.clientX-r.left)/r.width;if(L)x=1-x;cfg[k]=Math.round(Math.max(k==='bright'?10:0,Math.min(100,x*100)));show();if(k==='bright')applyCfg();else{VOL.v=Math.round(cfg.vol/100*VOL.max);if(!host)showVol()}};go(e);const mv=ev=>go(ev),up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);saveCfg();hostSet(k==='bright'?'brightness':'vol',cfg[k])};el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)})});
   const n=$('ccnav');if(n)n.onclick=()=>{if(host&&host.navTo)host.navTo(park.lat,park.lon);else toast(tr(['ייפתח Waze עם המיקום של הרכב','Waze opens with your car\'s location']))};
   $('ccx').onclick=()=>openCC(false)}
-function openCC(on){if(HALF){if(on&&host&&host.home)host.home('cc');return}if(on)buildCC();$('cc').classList.toggle('on',on);navSync()}
+function openCC(on){if(on)buildCC();$('cc').classList.toggle('on',on);navSync()}
 $('cch').onclick=()=>openCC(true);
 /* small things that should do something */
 {const ck=ui.querySelector('.clock');if(ck){ck.style.cursor='pointer';ck.addEventListener('click',()=>openCC(true))}
@@ -1228,17 +1251,21 @@ function showVol(){const o=$('vosd'),L=lang==='he',max=Math.max(1,VOL.max),n=Mat
   o.classList.add('on');clearTimeout(showVol.h);showVol.h=setTimeout(()=>o.classList.remove('on'),1800)}
 window.setVolume=(v,max,quiet)=>{if(!isFinite(+v)||+v<0)return;VOL={v:Math.round(+v),max:Math.round(+max)||VOL.max};cfg.vol=Math.round(VOL.v/VOL.max*100);if(!quiet&&!DOCK)showVol()};
 function stepVol(d){if(host&&host.set){host.set('volStep',d);return}VOL.v=Math.max(0,Math.min(VOL.max,VOL.v+d));cfg.vol=Math.round(VOL.v/VOL.max*100);showVol()}
-const HALFWHY={ready:['מוכן. Waze בחצי אחד ו־Orbit בחצי השני','Ready. Waze on one half, Orbit on the other'],access:['חסר אישור אחד: לחיצה על ״חצי מסך״ פותחת את המסך שבו מפעילים את Orbit Drive','One approval is missing: tap Half screen and switch Orbit Drive on'],failed:['המכשיר לא חילק את המסך. לחיצה על ״חצי מסך״ מנסה שוב','The unit did not split the screen. Tap Half screen to try again']};
+const HALFWHY={ready:['מוכן. הכפתור ״פיצול״ במסך הבית מחליף בין חצי מסך למסך מלא','Ready. The Split button on the home screen switches between half and full screen'],access:['חסר אישור אחד: לחיצה על ״חצי מסך״ פותחת את המסך שבו מפעילים את Orbit Drive','One approval is missing: tap Half screen and switch Orbit Drive on'],failed:['המכשיר לא חילק את המסך. לחיצה על ״חצי מסך״ מנסה שוב','The unit did not split the screen. Tap Half screen to try again']};
 /* Waze in a small window on the home screen. The app puts the real Waze exactly over #navp; here only its place, and when it may be there */
 let demoNav=Q.has('waze'),nwShown=false;
 const navHalf=()=>cfg.navWin==='half'&&!!host&&navWinOn();let holdTo=0;window.navHold=()=>{holdTo=Date.now()+2500};
+/* one touch: divided with Waze, or Orbit on the whole screen. What was chosen stays until the next touch, also after the car was off */
+function splitBtn(){const b=$('split'),full=HALF;b.querySelector('path').setAttribute('d',full?'M9 9.500h6v5H9z':'M12 5v14');b.lastChild.textContent=tr(full?['מסך מלא','Full screen']:['פיצול','Split']);b.setAttribute('aria-label',tr(full?['Orbit על כל המסך','Orbit on the whole screen']:['לפצל את המסך עם Waze','Divide the screen with Waze']));b.classList.toggle('no',!!host&&HS.navWin==='none')}
+function splitSet(on){if(!host){toast(tr(['ברכב: המסך מתחלק בין Waze ל־Orbit','In the car: Waze and Orbit share the screen']));return}cfg.split=on;saveCfg();if(on&&(cfg.navWin!=='half'||HS.navWin!=='ready'))navSet('half');hostSet('split',on);nwShown=false;if(on){holdTo=0;lastTouch=-1e9;navSync()}}
+$('split').onclick=()=>splitSet(!HALF);
 const navWinOn=()=>!DOCK&&!!cfg.navWin&&(host?HS.navWin==='ready':demoNav);
 function navWhy(){return!host?['בדפדפן מוצגת מפה לדוגמה','The browser shows a sample map']:cfg.navWin==='half'&&HALFWHY[HS.navWin]?HALFWHY[HS.navWin]:({ready:['מוכן. לחיצה על Waze בשורה פותחת אותו על כל המסך','Ready. Waze in the row opens it full screen'],perm:['קודם צריך פעם אחת: הגדרות › מערכת › Orbit כמערכת של המכשיר','First, once: Settings › System › Orbit as the unit\'s system'],restart:['כמעט: צריך להפעיל מחדש את המכשיר פעם אחת','Almost: restart the unit once'],failed:['המכשיר לא מאפשר חלון קטן. בחירה ב״חצי מסך״ מחלקת את המסך','The unit does not allow a small window. Half screen splits the display'],off:['לחיצה על Waze בשורה פותחת אותו על כל המסך','Waze in the row opens it full screen'],none:['אפליקציית הניווט לא מותקנת','The navigation app is not installed']}[HS.navWin]||['צריך את הגרסה החדשה של האפליקציה','Needs the new version of the app'])}
-function navSet(on){demoNav=on;cfg.navWin=on;saveCfg();if(host&&HS.navWin==='failed'&&on)HS.navWin='ready';hostSet('navWin',on);if(on&&!navWinOn()&&HS.navWin!=='off')toast(tr(navWhy()));navSync()}
+function navSet(on){demoNav=on;cfg.navWin=on;if(on==='half'&&!cfg.split){cfg.split=true;hostSet('split',true)}saveCfg();if(host&&HS.navWin==='failed'&&on)HS.navWin='ready';hostSet('navWin',on);if(on&&!navWinOn()&&HS.navWin!=='off')toast(tr(navWhy()));navSync()}
 function navSync(){if(DOCK||HALF)return;const on=navWinOn()&&!navHalf();if(ui.classList.contains('nw')!==on){ui.classList.toggle('nw',on);carBox=warpBox=null;sig='';if(on){const n=$('navp');if(host)n.innerHTML=`<span>${tr(['Waze נפתח כאן…<br>לא הופיע? לחיצה כאן','Waze opens here…<br>Not there? Tap here'])}</span>`;else{n.innerHTML='<canvas width="600" height="512"></canvas>';const g=n.firstChild.getContext('2d');g.translate(-340,-160);fakeMap(g)}}}
   if(!host||!host.navWindow)return;const show=()=>navWinOn()&&!cur&&!egg&&eo===0&&!ui.classList.contains('off')&&!ui.classList.contains('boot')&&!$('cc').classList.contains('on')&&!$('pick').classList.contains('on');
   /* half a screen: not in the middle of the greeting, and not while somebody is using the screen */
-  if(navHalf()){clearTimeout(navSync.h);if(!show()){if(nwShown){nwShown=false;host.navWindow(0,0,0,0)}}else if(!nwShown&&!document.hidden&&!ui.classList.contains('talk')&&performance.now()-lastTouch>2500&&Date.now()>holdTo){nwShown=true;if(destOn){try{localStorage.destHand=Date.now()}catch(e){}destHide()}host.navWindow(0,0,.5,1)}return}
+  if(navHalf()){/* chosen in either of the two pages */try{cfg.split=JSON.parse(localStorage.cfg||'{}').split!==false}catch(e){}clearTimeout(navSync.h);if(!cfg.split||!show()){if(nwShown){nwShown=false;host.navWindow(0,0,0,0)}}else if(!nwShown&&!document.hidden&&!ui.classList.contains('talk')&&performance.now()-lastTouch>2500&&Date.now()>holdTo){nwShown=true;if(destOn){try{localStorage.destHand=Date.now()}catch(e){}destHide()}host.navWindow(0,0,.5,1)}return}
   clearTimeout(navSync.h);if(!show()){if(nwShown){nwShown=false;host.navWindow(0,0,0,0)}}else if(!nwShown)navSync.h=setTimeout(()=>{if(nwShown||!show())return;nwShown=true;const q=$('navp').getBoundingClientRect(),f=v=>v.toFixed(4);host.navWindow(f(q.left/innerWidth),f(q.top/innerHeight),f(q.width/innerWidth),f(q.height/innerHeight))},300)}
 /* the app says the window is no longer there (another app was open, Orbit came back): put it up again */
 window.navWinLost=()=>{nwShown=false;navSync()};window.navWinFailed=s=>{nwShown=false;HS.navWin=s||'failed';navWinAt();navSync();toast(tr(navWhy()))};
@@ -1246,7 +1273,7 @@ window.navWinLost=()=>{nwShown=false;navSync()};window.navWinFailed=s=>{nwShown=
 window.navWinAt=(x,y,w,h)=>{const n=$('navp'),on=w>0&&h>0,right=on&&x>.3;n.style.cssText='';ui.classList.toggle('nwr',right);if(on){const u=ui.getBoundingClientRect(),W=1280,k=u.width/W;n.style.left=(x*innerWidth-u.left)/k+'px';n.style.top=(y*innerHeight-u.top)/k+'px';n.style.width=w*innerWidth/k+'px';n.style.height=h*innerHeight/k+'px';if(right)ui.style.setProperty('--nl',(x*innerWidth-u.left)/k+'px')}carBox=warpBox=null;sig=''};
 $('navp').onclick=()=>{if(host)navWinLost();else openExt('waze','Waze')};if(!DOCK){setInterval(navSync,1000);navSync()}
 let cur=null;const P=$('app');
-function enter(o){if(cur||ui.classList.contains('off'))return;destHide();if(o.k==='nav'||o.k==='drv'){if(host&&host.open){host.open(o.k);return}openExt(o.k==='nav'?'waze':'carplay',o.t);return}if(HALF){if(host&&host.home)host.home(o.k);return}cur=o;enterAt=performance.now()/1000;navSync();const q=o.e.getBoundingClientRect(),u=ui.getBoundingClientRect();
+function enter(o){if(cur||ui.classList.contains('off'))return;destHide();if(o.k==='nav'||o.k==='drv'){if(host&&host.open){host.open(o.k);return}openExt(o.k==='nav'?'waze':'carplay',o.t);return}cur=o;enterAt=performance.now()/1000;navSync();const q=o.e.getBoundingClientRect(),u=ui.getBoundingClientRect();
   P.style.transformOrigin=`${(q.left+q.width/2-u.left)/K}px ${(q.top+q.height/2-u.top)/K}px`;
   P.classList.add('fresh');clearTimeout(P.fr);P.fr=setTimeout(()=>P.classList.remove('fresh'),700);clearTimeout(P.cl);P.classList.remove('set','mus','scr');if(o.k==='set'){buildSet();P.classList.add('set')}if(o.k==='mus'){buildMusic();P.classList.add('mus')}if(SCR[o.k]){SCR[o.k]();P.classList.add('scr')}
   P.classList.add('in');setTimeout(()=>{if(cur===o)$('back').focus({preventScroll:true})},420)}
@@ -1259,7 +1286,7 @@ function relook(){if(DOCK)return;try{const k=JSON.parse(localStorage.cfg||'{}');
   applyTheme.on=false;applyTheme();if(localStorage.lang in TXT&&localStorage.lang!==lang){lang=localStorage.lang;applyLang()}fit();sig='';
   if(HALF&&Date.now()-(+localStorage.destHand||0)<30000){localStorage.removeItem('destHand');setTimeout(destShow,600)}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)relook()});
-/* from the bar or from the half: straight into one of the screens */
+/* from the bar: straight into one of the screens */
 window.goTo=k=>{navHold();if(k==='cc'){openCC(true);return}const o=APPS.find(a=>a.k===k);if(o)enter(o)};
 applyLang();if(HALF){ui.classList.remove('off');relook()}else if(!still&&!(typeof DOCK!=='undefined'&&DOCK))ignition();
 

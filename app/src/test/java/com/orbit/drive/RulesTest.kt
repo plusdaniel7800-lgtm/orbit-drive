@@ -377,6 +377,22 @@ class RulesTest {
         assertEquals("failed", s(fails = 3, worked = true))
     }
 
+    @Test fun coverSearch() {
+        assertEquals(listOf("Too Good (feat. Rihanna) Drake", "Too Good Drake"), Rules.coverQueries("Too Good (feat. Rihanna)", "Drake"))
+        assertEquals(listOf("Yellow - Remastered 2011 Coldplay", "Yellow Coldplay"), Rules.coverQueries("Yellow - Remastered 2011", "Coldplay"))
+        assertEquals(listOf("Song A & B", "Song A"), Rules.coverQueries("Song", "A & B"))
+        assertEquals(listOf("שיר"), Rules.coverQueries("שיר", ""))
+        assertEquals(emptyList<String>(), Rules.coverQueries(" ", ""))
+        val found = listOf("Too Good" to "Tribute Band", "One Dance" to "Drake", "Too Good (feat. Rihanna)" to "Drake")
+        assertEquals(2, Rules.pickCover(found, "Too Good", "Drake"))
+        assertEquals(1, Rules.pickCover(found.take(2), "Too Good", "Drake"))
+        assertEquals(0, Rules.pickCover(found, "Too Good", ""))
+        assertEquals(-1, Rules.pickCover(found, "Other", "Nobody"))     // no picture rather than a wrong one
+        assertEquals(-1, Rules.pickCover(emptyList(), "Other", "Nobody"))
+        assertEquals(10_000L, Rules.coverWait(0))
+        assertEquals(120_000L, Rules.coverWait(9))
+    }
+
     @Test fun theApprovalList() {
         val long = "com.orbit.drive/com.orbit.drive.SplitService"
         val short = "com.orbit.drive/.SplitService"
