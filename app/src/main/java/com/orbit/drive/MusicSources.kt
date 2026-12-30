@@ -425,11 +425,7 @@ object MusicSources {
         val o = JSONObject().put("title", t.title).put("artist", t.artist).put("playing", plainPlaying).put("app", t.app)
         if (t.src == "ask" && song.durMs > 0) o.put("dur", song.durMs / 1000.0).put("pos", song.posMs.coerceAtMost(song.durMs) / 1000.0)
         val key = "${t.app}|${t.title}|${t.artist}"
-        if (key != artKey) {
-            artKey = key
-            artData = ""
-            lookupArt(key, t.title, t.artist)
-        }
+        if (key != artKey) newSong(key, t.title, t.artist, null)
         if (artData.isNotEmpty()) o.put("art", artData)
         send(o)
     }
@@ -437,12 +433,33 @@ object MusicSources {
     private var artKey = ""
     private var artData = ""
     private var artSent = ""
+    /** The cover came from the player itself: better than one looked up by name. */
+    private var artOwn = false
+    private var artPrint = 0
+    /** For the unit check: where the cover of this song came from, or why there is none. */
+    @Volatile var coverState = "עוד לא היה שיר"
+        private set
+    fun hasCover(): Boolean = artData.isNotEmpty()
+    /** Covers already found, by name and singer: going back to a song shows it at once, also without internet. */
+    private val covers = object : LinkedHashMap<String, String>(16, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, String>?): Boolean = size > 40
+    }
+
+    /** Another song: a cover found before, or a search for one. link: an address the player gave for the picture. */
+    private fun newSong(key: String, title: String, artist: String, link: String?) {
+        artKey = key
+        artOwn = false
+        artData = covers["$title|$artist"] ?: ""
+        coverState = if (artData.isEmpty()) "מחפש" else "נמצאה קודם"
+        if (artData.isEmpty()) lookupArt(key, title, artist, link, 0)
+    }
 
     /** Sends the song to both screens; the cover only when it changed (it is big). */
     private fun send(o: JSONObject) {
         Hub.lastNow = o.toString()
-        val out = if (o.has("art") && artKey == artSent) JSONObject(o.toString()).apply { remove("art") } else o
-        if (o.has("art")) artSent = artKey
+        val mark = artKey + artData.hashCode()
+        val out = if (o.has("art") && mark == artSent) JSONObject(o.toString()).apply { remove("art") } else o
+        if (o.has("art")) artSent = mark
         Hub.js("window.setNowPlaying&&setNowPlaying($out)")
     }
 
@@ -480,12 +497,16 @@ object MusicSources {
             o.put("pos", p.coerceIn(0L, dur) / 1000.0)
         }
         val key = c.packageName + "|" + title + "|" + artist
-        if (key != artKey) {
-            artKey = key
-            val bmp = m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-            artData = if (bmp != null) jpeg(bmp) else ""
-            // no cover from the app (common with Apple Music from the iPhone over Bluetooth): look it up by name
-            if (artData.isEmpty()) lookupArt(key, title, artist)
+        // no cover from the app (common with Apple Music from the iPhone over Bluetooth): look it up by name
+        if (key != artKey) newSong(key, title, artist, listOf(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI).firstNotNullOfOrNull { k -> m?.getString(k)?.takeIf { it.isNotEmpty() } })
+        // players often send the name first and the picture a moment later: looked at every time, not only when the song changes
+        val bmp = m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        val print = if (bmp != null && bmp.width >= 48) fingerprint(bmp) else 0
+        if (bmp != null && print != 0 && !(artOwn && print == artPrint)) jpeg(bmp).takeIf { it.isNotEmpty() }?.let {
+            artPrint = print
+            artData = it
+            artOwn = true
+            coverState = "מהנגן עצמו"
         }
         if (artData.isNotEmpty()) o.put("art", artData)
         val q = c.queue
@@ -574,29 +595,47 @@ object MusicSources {
 
     // ---------- covers ----------
 
-    private fun lookupArt(key: String, title: String, artist: String) {
+    /** Looks for the cover away from the main thread. No internet yet (the car has just started): again a little later, while the song is the same. */
+    private fun lookupArt(key: String, title: String, artist: String, link: String?, tries: Int) {
         if (title.isBlank()) return
         Thread {
-            try {
-                val q = URLEncoder.encode("$title $artist".trim(), "UTF-8")
-                val json = JSONObject(String(get("https://itunes.apple.com/search?term=$q&entity=song&limit=1"), Charsets.UTF_8))
-                val url = json.optJSONArray("results")?.optJSONObject(0)?.optString("artworkUrl100", "")?.replace("100x100bb", "600x600bb") ?: ""
-                if (url.isNotEmpty()) {
-                    val bytes = get(url)
-                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    if (bmp != null) {
-                        val data = jpeg(bmp)
-                        main.post {
-                            if (artKey == key) {
-                                artData = data
-                                if (controllerHasSong()) push() else if (plainShown != null) showPlainOrClear()
-                            }
-                        }
-                    }
-                }
-            } catch (e: Exception) {
+            var offline = false
+            val data = try {
+                (link?.let { fromLink(it) } ?: fromCatalogue(title, artist))?.let { jpeg(it) } ?: ""
+            } catch (e: Exception) { offline = true; "" }
+            main.post {
+                if (data.isNotEmpty()) covers["$title|$artist"] = data
+                if (artKey != key || artOwn) return@post
+                if (data.isNotEmpty()) {
+                    artData = data
+                    coverState = "מהאינטרנט"
+                    if (controllerHasSong()) push() else if (plainShown != null) showPlainOrClear()
+                } else if (offline && tries < 60) {
+                    coverState = "אין אינטרנט במכשיר. מנסה שוב"
+                    main.postDelayed({ if (artKey == key && !artOwn && artData.isEmpty()) lookupArt(key, title, artist, link, tries + 1) }, Rules.coverWait(tries))
+                } else coverState = if (offline) "אין אינטרנט במכשיר" else "לא נמצאה תמונה לשיר הזה"
             }
         }.start()
+    }
+
+    /** The picture behind an address the player gave: inside the unit, or on the internet. */
+    private fun fromLink(link: String): Bitmap? = try {
+        val bytes = if (link.startsWith("https://")) get(link) else if (link.startsWith("content://")) app.contentResolver.openInputStream(android.net.Uri.parse(link))?.use { it.readBytes() } else null
+        bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+    } catch (e: Exception) { null }
+
+    /** Apple's public catalogue, first the Israeli one (Hebrew names). Throws when there is no internet. */
+    private fun fromCatalogue(title: String, artist: String): Bitmap? {
+        for (q in Rules.coverQueries(title, artist)) for (land in listOf("il", "us")) {
+            val json = JSONObject(String(get("https://itunes.apple.com/search?term=${URLEncoder.encode(q, "UTF-8")}&entity=song&limit=8&country=$land"), Charsets.UTF_8))
+            val all = json.optJSONArray("results") ?: continue
+            val list = (0 until all.length()).mapNotNull { all.optJSONObject(it) }.filter { it.optString("artworkUrl100", "").isNotEmpty() }
+            val n = Rules.pickCover(list.map { it.optString("trackName", "") to it.optString("artistName", "") }, title, artist)
+            if (n < 0) continue
+            val bytes = get(list[n].optString("artworkUrl100", "").replace("100x100bb", "600x600bb"))
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { return it }
+        }
+        return null
     }
 
     private fun get(url: String): ByteArray {
@@ -605,6 +644,13 @@ object MusicSources {
         c.readTimeout = 10000
         return try { c.inputStream.use { it.readBytes() } } finally { c.disconnect() }
     }
+
+    /** The same picture again (a player may report every second) is not packed again. */
+    private fun fingerprint(b: Bitmap): Int = try {
+        var h = b.width * 31 + b.height
+        for (i in 1..4) for (j in 1..4) h = h * 31 + b.getPixel(b.width * i / 5, b.height * j / 5)
+        if (h == 0) 1 else h
+    } catch (e: Exception) { 1 }
 
     private fun jpeg(src: Bitmap): String = try {
         val b = Bitmap.createScaledBitmap(src, 360, 360, true)

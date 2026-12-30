@@ -47,6 +47,13 @@ class MainActivity : ComponentActivity() {
     fun refreshPeople() = again { peopleSent = false }
     /** A call ended. */
     fun refreshCalls() = again { callsAt = 0L }
+    /** Orbit's half has just loaded: apps, contacts and calls as they were last read, then the state of the car. */
+    fun fillHalf() {
+        appsJson?.let { Hub.jsHalf("window.setApps&&setApps($it)") }
+        peopleJson?.let { Hub.jsHalf("window.setContacts&&setContacts($it)") }
+        callsJson?.let { Hub.jsHalf("window.setRecents&&setRecents($it)") }
+        refreshState()
+    }
     /** The phone connected or left. */
     fun refreshState() = again {}
 
@@ -136,7 +143,9 @@ class MainActivity : ComponentActivity() {
     }
 
     @Volatile private var pushing = false
-    private var appsJson: String? = null
+    @Volatile private var appsJson: String? = null
+    @Volatile private var peopleJson: String? = null
+    @Volatile private var callsJson: String? = null
     private var appsSent = false
     private var peopleAt = 0L
     private var peopleSent = false
@@ -198,19 +207,19 @@ class MainActivity : ComponentActivity() {
             if (appsJson == null || CarData.appsDirty) {
                 CarData.appsDirty = false
                 appsJson = CarData.apps(this)
-                Hub.jsHome("window.setApps&&setApps($appsJson)")
-            } else if (!appsSent) Hub.jsHome("window.setApps&&setApps($appsJson)")
+                Hub.jsMain("window.setApps&&setApps($appsJson)")
+            } else if (!appsSent) Hub.jsMain("window.setApps&&setApps($appsJson)")
             appsSent = true
             if (now - peopleAt > 5 * 60_000L || !peopleSent) {
                 peopleAt = now
                 peopleSent = true
                 val ppl = CarData.contacts(this)
-                if (ppl != "[]") Hub.jsHome("window.setContacts&&setContacts($ppl)")
+                if (ppl != "[]") { peopleJson = ppl; Hub.jsMain("window.setContacts&&setContacts($ppl)") }
             }
             if (now - callsAt > 30_000L) {
                 callsAt = now
                 val rec = CarData.recents(this)
-                if (rec != "[]") Hub.jsHome("window.setRecents&&setRecents($rec)")
+                if (rec != "[]") { callsJson = rec; Hub.jsMain("window.setRecents&&setRecents($rec)") }
             }
             Hub.lastNow?.let { Hub.jsMain("window.setNowPlaying&&setNowPlaying($it)") }
             val state = JSONObject()
@@ -354,7 +363,6 @@ class MainActivity : ComponentActivity() {
         if (NavWindow.stopped(this, awake)) return
         // Orbit's half is there, or on its way: no bar over it
         if (Hub.mainStarted) return
-        Half.resting = false
         if (Rules.barAllowed(Hub.ownSettingsOpen, awake, isFinishing || isChangingConfigurations)) OverlayService.show(this)
     }
 

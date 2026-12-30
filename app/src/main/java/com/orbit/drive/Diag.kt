@@ -45,6 +45,7 @@ object Diag {
         val startLog = Prefs.get(ctx).getString("startLog", "") ?: ""
         add("פתיחה לבד בהתנעה", startLog.endsWith("נפתחה"), startLog.ifEmpty { "עוד לא היתה התנעה מאז העדכון" })
         add("שם השיר מהבלוטות' של המכשיר", MusicSources.askReport().startsWith("ענתה"), MusicSources.askReport())
+        add("תמונת השיר", MusicSources.hasCover(), MusicSources.coverState)
         add("מקור הצליל עכשיו", Phone.source >= 0, when (Phone.source) { -1 -> "המכשיר לא דיווח"; 0 -> "אפליקציה או CarPlay"; 1 -> "רדיו"; 3 -> "מוזיקה מ-USB"; 8 -> "בלוטות' מהטלפון"; 9 -> "וידאו"; else -> "${Phone.source}" })
         val btOk = android.os.Build.VERSION.SDK_INT < 31 || CarData.has(ctx, Manifest.permission.BLUETOOTH_CONNECT)
         add("הרשאת בלוטות'", btOk, (if (btOk) "יש" else "חסרה! בלעדיה אין שמות שירים: אשר ״מכשירים בקרבת מקום״") + " · אנדרואיד ${android.os.Build.VERSION.RELEASE}", if (btOk) "" else "app-settings")

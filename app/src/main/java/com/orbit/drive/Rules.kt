@@ -36,6 +36,29 @@ object Rules {
 
     private val NO_NAME = setOf("null", "unknown", "not provided", "<unknown>", "n/a")
     /** A song or artist as the Bluetooth app says it; its filler words for "nothing" become empty. */
+    /**
+     * What to ask the cover catalogue, best first: the full name, then without what players add to it (guests, "Remastered", "Official Video").
+     */
+    fun coverQueries(title: String, artist: String): List<String> {
+        val t = title.trim()
+        val short = t.replace(Regex("[(\\[][^)\\]]*[)\\]]"), " ").replace(Regex("(?i)\\s(feat|ft)\\.?\\s.*$"), " ").replace(Regex("\\s[-–|]\\s.*$"), " ").replace(Regex("\\s+"), " ").trim()
+        val who = artist.split(Regex("(?i)\\s*(,|&|;|/|\\sfeat\\.?\\s|\\sft\\.?\\s)\\s*"))[0].trim()
+        return listOf("$t $artist", "$short $who").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    }
+
+    /** Which answer is this song: the same singer and name, else the same singer, else the same name; -1: none of them. found: name to singer. */
+    fun pickCover(found: List<Pair<String, String>>, title: String, artist: String): Int {
+        fun k(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+        fun like(a: String, b: String): Boolean { val x = k(a); val y = k(b); return x.isNotEmpty() && y.isNotEmpty() && (x.contains(y) || y.contains(x)) }
+        val both = found.indexOfFirst { like(it.first, title) && like(it.second, artist) }
+        if (both >= 0) return both
+        val who = found.indexOfFirst { like(it.second, artist) }
+        return if (who >= 0) who else found.indexOfFirst { like(it.first, title) }
+    }
+
+    /** How long to wait before looking for a cover again when there was no internet: longer each time, up to two minutes. */
+    fun coverWait(tries: Int): Long = (10_000L shl tries.coerceIn(0, 4)).coerceAtMost(120_000L)
+
     fun cleanSong(s: String?): String = (s ?: "").trim().let { if (it.lowercase() in NO_NAME) "" else it }
 
     /** Orbit takes the maker's home screen's place again, but not in an endless fight: after 3 times within a minute it rests for 10 minutes. */

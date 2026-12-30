@@ -42,11 +42,11 @@ class HalfActivity : ComponentActivity() {
         Web.setup(this, v, Bridge(this), false) {
             Hub.lastNow?.let { now -> v.evaluateJavascript("window.setNowPlaying&&setNowPlaying($now)", null) }
             v.evaluateJavascript("window.setSpeed&&setSpeed(${Hub.lastSpeed})", null)
-            (Hub.activity?.get() as? MainActivity)?.refreshState()
+            (Hub.activity?.get() as? MainActivity)?.fillHalf()
         }
         v.loadUrl(Web.startUrl(this) + "?half")
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {}
+            override fun handleOnBackPressed() { Hub.jsHalf("window.leaveApp&&leaveApp();window.openCC&&openCC(false)") }
         })
     }
 
